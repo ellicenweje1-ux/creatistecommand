@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CONTACT, GALLERY, KIND_WORDS, PORTFOLIO, SETTINGS } from '../content/site.js'
 import { Arrow, Button, Eyebrow, Frame, Heading, Reveal, Section, asset } from '../ui.jsx'
 import { EnquireBand } from './Home.jsx'
@@ -62,7 +62,7 @@ export default function Portfolio() {
         <div className="mt-8 space-y-16">
           {PORTFOLIO.features.map((f, i) => (
             <article key={f.name} id={`work-${slug(f.name)}`} className="scroll-mt-28 grid gap-8 border-t border-sand pt-10 lg:grid-cols-12 lg:gap-12" data-work={f.name}>
-              <Reveal className={`lg:col-span-5 ${i % 2 ? 'lg:order-2' : ''}`}><Frame src={f.photo} alt={`${f.name}, ${f.service}`} ratio="4/5" fit={f.fit || 'cover'} /></Reveal>
+              <Reveal className={`lg:col-span-5 ${i % 2 ? 'lg:order-2' : ''}`}>{f.video ? <Film v={f.video} /> : <Frame src={f.photo} alt={`${f.name}, ${f.service}`} ratio="4/5" fit={f.fit || 'cover'} />}</Reveal>
               {/* Top to bottom: service type, the service, the client (logo, name, profession or company, month), the description. */}
               <div className={`flex flex-col justify-center lg:col-span-7 ${i % 2 ? 'lg:order-1' : ''}`} data-work-text>
                 <Reveal><p className="font-body text-[11px] uppercase tracking-eyebrow text-stone">Selected work · {String(i + 1).padStart(2, '0')} · <span data-work-umbrella>{f.umbrella}</span></p></Reveal>
@@ -75,6 +75,11 @@ export default function Portfolio() {
                   </div>
                 </Reveal>
                 <Reveal delay={2}><p className="lede mt-4 max-w-xl text-ink/75" data-work-body>{f.body}</p></Reveal>
+                {f.photos?.length ? (
+                  <Reveal delay={3} as="ul" className="mt-7 grid max-w-xl grid-cols-3 gap-2 sm:gap-3" data-work-photos>
+                    {f.photos.map((p) => <li key={p.src}><img src={asset(p.src)} alt={p.alt} loading="lazy" className="aspect-[3/4] w-full object-cover" /></li>)}
+                  </Reveal>
+                ) : null}
               </div>
             </article>
           ))}
@@ -99,6 +104,30 @@ export default function Portfolio() {
       </Section>
       <EnquireBand />
     </>
+  )
+}
+
+/* A film in place of a portfolio photo: the poster (a still from it) with a play button; tap and it plays with sound and
+   the usual controls. Nothing downloads until it is played. */
+function Film({ v }) {
+  const ref = useRef(null)
+  const [playing, setPlaying] = useState(false)
+  const play = () => { setPlaying(true); const el = ref.current; if (el) { const p = el.play(); if (p?.catch) p.catch(() => {}) } }
+  return (
+    <figure className="relative mx-auto w-full max-w-[380px] overflow-hidden bg-ink" style={{ aspectRatio: '9/16' }} data-film>
+      <video ref={ref} src={asset(v.src)} poster={asset(v.poster)} preload="none" playsInline controls={playing} aria-label={v.title}
+        className="absolute inset-0 h-full w-full object-cover" onPlay={() => setPlaying(true)} data-film-video />
+      {!playing ? (
+        <button type="button" onClick={play} className="group absolute inset-0 flex items-center justify-center bg-ink/15 transition-colors hover:bg-ink/5" aria-label={`Play: ${v.title}`} data-film-play>
+          <span className="flex h-20 w-20 items-center justify-center rounded-full border border-ivory/70 bg-ink/55 backdrop-blur-sm transition-transform duration-300 group-hover:scale-105">
+            <svg viewBox="0 0 24 24" className="ml-1 h-8 w-8 text-ivory" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
+          </span>
+          <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-ink/80 to-transparent px-4 pb-4 pt-10 font-body text-[11px] uppercase tracking-eyebrow text-ivory/90">
+            <span>Watch the film</span>{v.length ? <span>{v.length}</span> : null}
+          </span>
+        </button>
+      ) : null}
+    </figure>
   )
 }
 

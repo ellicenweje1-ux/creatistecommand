@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { CONTACT, FOOTER, HOURS, NAV_MENU, SOULFOOD } from './content/site.js'
+import { CHRISTMAS, CONTACT, FOOTER, HOURS, NAV_MENU, SOULFOOD } from './content/site.js'
 import { ScrollToTop, asset, docUrl } from './ui.jsx'
 import Home from './pages/Home.jsx'
 import PersonalChef from './pages/PersonalChef.jsx'
@@ -13,6 +13,7 @@ import Portfolio from './pages/Portfolio.jsx'
 import { Privacy, Terms } from './pages/Legal.jsx'
 import CleanDream, { CleanDreamConfirmed } from './pages/CleanDream.jsx'
 import PopUp, { PopUpConfirmed } from './pages/PopUp.jsx'
+import Christmas from './pages/Christmas.jsx'
 import TableMenuPrint from './pages/TableMenu.jsx'
 import { BatchfullyPrint, HomeEditPrint } from './docs.jsx'
 import Menus from './pages/Menus.jsx'
@@ -22,6 +23,7 @@ import { useCustomer } from './account.js'
 
 // A sub-link with `until` (a one-off event's order page) drops out of the menu by itself the day after.
 const TODAY = new Date().toISOString().slice(0, 10)
+const LIGHT_HERO = ['/christmas']
 const NAV = NAV_MENU.map((n) => (n.sub ? { ...n, sub: n.sub.filter((s) => !s.until || s.until >= TODAY) } : n))
 
 /* A sub-link: in-site (hash or query) via the router, documents as plain links. */
@@ -47,11 +49,13 @@ function Nav() {
   const { hash, key: navKey } = useLocation()
   const [expanded, setExpanded] = useState(null)
   useEffect(() => { setOpen(false); setExpanded(null) }, [pathname, hash, navKey])
+  // Pages with a light hero (the Christmas page's cream) keep the dark header bar from the top, so the menu stays readable.
+  const lightHero = LIGHT_HERO.includes(pathname.replace(/\/$/, ''))
   useEffect(() => { document.body.style.overflow = open ? 'hidden' : '' ; return () => { document.body.style.overflow = '' } }, [open])
 
   return (
     <>
-    <header className={`fixed inset-x-0 top-0 z-40 transition-all duration-500 ease-silk ${solid || open ? 'bg-ink/90 backdrop-blur-md' : 'bg-transparent'}`}
+    <header className={`fixed inset-x-0 top-0 z-40 transition-all duration-500 ease-silk ${solid || open || lightHero ? 'bg-ink/90 backdrop-blur-md' : 'bg-transparent'}`}
       style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="mx-auto flex h-[76px] w-full max-w-page items-center justify-between px-5 sm:px-8 lg:px-12">
         <Link to="/" className="flex items-center" aria-label="The Creatiste Catering, home">
@@ -111,6 +115,7 @@ function Nav() {
           ))}
           <Link to="/enquire" className="mt-6 bg-gold px-6 py-3.5 text-center font-body text-[11px] uppercase tracking-wide text-ink">Enquire Now</Link>
           <Link to="/cleandream" className="mt-2 border border-ivory/30 px-6 py-3.5 text-center font-body text-[11px] uppercase tracking-wide text-ivory/90">Order Clean Dream</Link>
+          {TODAY <= '2026-12-17' ? <Link to="/christmas" className="mt-2 border border-ivory/30 px-6 py-3.5 text-center font-body text-[11px] uppercase tracking-wide text-ivory/90" data-mobile-christmas>Pre-order Christmas trays</Link> : null}
           <AccountLink className="mt-4 text-center font-body text-[11px] uppercase tracking-wide text-ivory/70" />
           <p className="mt-auto font-body text-[12px] text-smoke" style={{ paddingBottom: 'calc(2.5rem + env(safe-area-inset-bottom))' }}>
             <a href={`mailto:${CONTACT.email}`} className="link-under">{CONTACT.email}</a>
@@ -229,6 +234,10 @@ export default function App() {
           <Route path="/the-chef" element={<Chef />} />
           <Route path="/the-gallery" element={<Navigate to="/portfolio#gallery" replace />} />
           <Route path="/gallery" element={<Navigate to="/portfolio#gallery" replace />} />
+          <Route path="/christmas" element={<Christmas cfg={CHRISTMAS} />} />
+          <Route path="/christmas/confirmed" element={<PopUpConfirmed cfg={CHRISTMAS} />} />
+          <Route path="/xmas" element={<MovedTo to="/christmas" />} />
+          <Route path="/christmas-trays" element={<MovedTo to="/christmas" />} />
           <Route path="/soulfood" element={<PopUp cfg={SOULFOOD} />} />
           <Route path="/soulfood/confirmed" element={<PopUpConfirmed cfg={SOULFOOD} />} />
           <Route path="/soulfoodfriday" element={<MovedTo to="/soulfood" />} />

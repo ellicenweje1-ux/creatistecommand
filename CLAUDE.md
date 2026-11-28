@@ -1189,6 +1189,62 @@ Command** (matched by the email used on invoices); the £15 is **non-refundable,
 - **Still TODO from Ellice:** tick "Regular" on the clients she wants to have this (their email must match their invoices); say if Sun to Thu / one week lead /
   3 open holds are right; the earlier list (budgets, Instagram widget, menu offerings, Stripe keys when she wants cards).
 
+- **CHRISTMAS TRAY PRE-ORDERS + PAST EVENTS + PORTFOLIO FILM (2026-11-28, branch `claude/christmas-preorders`, merged to `main`).** Ellice: a page in
+  What's On where people pre-order the Christmas menu (her flyer attached, already printed with thecreatistecatering.com/christmas): **£250, Black
+  Friday flash sale £219 until 5 Dec**; collect **Thursday 24 Dec** at a designated time/place (the Clean Dream collection points, W5 + SW15), time
+  slots set closer to the day, **updates by email**; **special delivery = surcharge calculated on confirmation**; **pre-orders close 17 Dec (9am on her
+  flyer)**; standard inputs + notes; **no additions or amendments**; **bank transfer, confirmed once she accepts (Mark paid) and the money lands, then
+  an email confirmation**. Plus: keep a past events section on What's Up with a button to the portfolio, and add Soulfood Friday 2.0 to the
+  portfolio with a description, photo and her video. ⚠️ **5 December 2026 is a SATURDAY** (24th Thu, 17th Thu): copy says "until Saturday 5 December"
+  (the browser test caught my first "Friday").
+  - **Command (`preorders.py`):** `CHRISTMAS_OFFER` (slug `christmas-2026`, kind `seasonal`, path `christmas`, date 2026-12-24, closes
+    2026-12-17T09:00, pay `bank`, one item "The Christmas trays" £250 with **`sale: {price: 219, until: "2026-12-06T00:00", label}`** (`until` = when the
+    sale ENDS, exclusive) and the five trays as a `fixed` group so the kitchen list counts them; slots w5/sw15 with blank `time`; delivery enabled with
+    its own `label`/`awaiting_note`/`receipt_note`; `collect_note` + `confirm_note` in email wording) loaded onto her account by `apply_owner_offers`
+    via the new generic **`_owner_page(extras, template, keep_keys, push_keys)`** (adds until the date passes; a higher `rev` pushes menu/closing onto
+    her copy keeping slots, pay, capacity, pause, notes, private key, updates log). **`_now()`** is the one clock (tests patch it). **`item_price(item,
+    now)`**: sale price until `sale.until`, used by `price_box(offer, box, now)`; `build_order` prices the whole order at one moment; `public_copy` adds
+    **`price_now`** to items on sale (the server's clock decides, the site shows it). Emails: `confirm_note` replaces the WhatsApp line when a page has
+    one (Clean Dream unchanged, verified), delivery label/notes come from the page, the collect note is skipped for delivery orders, and
+    **`_slot_now`** reads the collection point from the page as it is NOW, so a time slot set after ordering reaches the receipt and updates. Chef side:
+    `_page` returns `slots` (all), `price_now`/`sale` per item and the last `updates`; `PUT /preorders/offers/{slug}` takes **`slots: [{id, place,
+    time}]`** (by id; the single place/time fields still edit slot 1); new **`POST /preorders/offers/{slug}/email` {subject, message, include_waiting,
+    preview}** = "Email everyone": one email per customer address (paid + bank-pending unless include_waiting false), each with their own collection
+    point (now) + reference, sent one after another off the request (0.6s apart for Resend), a copy to the owner, logged in the offer's `updates`
+    (last 10); 503 when email isn't configured, 422 empty/no customers, staff 403.
+  - **Command UI (`Preorders.jsx`):** a page with 2+ slots shows each collection point's Place + Time slot (`[data-f-slot]`); card header says
+    "Seasonal · date"; items line shows "£219 (Black Friday flash sale, then £250)"; **"Email everyone"** (`EmailEveryone` in a `PreviewModal`: subject,
+    message, include-waiting tick, "Check who it goes to" shows recipients + the first email, then "Send to N customers"); "Updates sent" log line.
+    FAQs (rule #3): Support "How do I tell everyone who ordered…" + "Can an order page run a sale price…", public `/faq` pre-orders answer extended.
+  - **Site:** `site/src/pages/Christmas.jsx` at **`/christmas`** (+ `/christmas/confirmed` = `PopUpConfirmed`, `/xmas` and `/christmas-trays` redirect),
+    `CHRISTMAS` in content (mirror of the offer + copy). Her flyer's palette (cream #F8ECD7, green #1B390B, maroon #5A1D20, ink #17100B, tan #B79F7C,
+    faint dot pattern) in Anton + Jost: hero lockup set with **`FitLine`** (each line fitted to its column; the hero grid is `grid-cols-1` +
+    `min-w-0` or the phone column widens to the text), £219 with £250 struck + sale chip, closing line, flyer (`/flyers/christmas/menu.webp` +
+    `-600`, tap = lightbox); tan menu panel with maroon rules; 4 how-steps; order form: sets stepper (1 to 5, `maxSets`), collection point radios +
+    special delivery (address required), name/phone/email/allergies/notes, honeypot; summary + "Pay £x by bank transfer" (disabled until the form is
+    complete) → bank details + copy → "I’ve paid, place my order" → `/bank` → thank-you with reference. Each set is a box named "First · set n of N".
+    Card path + `?preview=1` + closed/paused/sold-out/finished states as PopUp; WhatsApp handoff when Command can't be reached. `londonNow()` and
+    **`priceNow(item)`** moved into content (shared). The header is solid ink on `/christmas` (`LIGHT_HERO` in `App.jsx`, the cream hero would hide
+    the ivory nav). What's Up: Christmas is a featured `NOW` item (flyer, "Pre-order now", chips switch from the £219 line to £250 after the sale,
+    `until: 2026-12-24`); nav sub-links "Pre-order Christmas trays" (`until 2026-12-17`) + "Past events"; phone menu button until 17 Dec; the live bar
+    picks it up. **Past events** = `PAST_EVENTS` in content → `PastEvents` on What's Up (`#past-events`): flyer + details + "See it in our portfolio"
+    → `/portfolio#work-<slug of work>`. **Portfolio:** Soulfood Friday 2.0 is the first entry (Pop-ups & Events · Brand-led Pop-up · 20 November 2026)
+    with **`video`** → `Film` (poster still, play button, `preload="none"`, native controls once played) and **`photos`** (3 stills under the body).
+    Her 107 MB .mov → `site/public/video/soulfood-friday-2.mp4` (720×1280 H.264 CRF 28 veryfast, AAC 112k, faststart, 8.6 MB; Pages limit 25 MiB);
+    stills/poster/logo from the video in `site/public/photos/soulfood/`. Terms gain "Christmas tray pre-orders" (refund before close, none after:
+    mirrors her pop-up terms, flagged to her); privacy notice covers any order + emailed updates.
+  - **Verified:** `scratchpad/test_christmas.py` **59/59** (boot load + idempotent, sale switch at 6 Dec 00:00 London, public price_now, orders priced
+    £219/£438/£250, slots/delivery/validation, preview saves nothing, every tray in the summary, slot times saved + public + in the receipt, booking on
+    24 Dec, delivery wording, email everyone preview/paid-only/send/owner copy/log, close at 9am 17 Dec, finished 25 Dec, rev bump keeps her
+    settings, Clean Dream still £8 + WhatsApp wording). Playwright `e2e/verify_xmas.py` **74/74** desktop 1440 + phone 390 + Command, zero page errors:
+    page + Anton + price/sale/closing, real bank orders landing in Command (collection + delivery), preview, offline fixed-clock £250 + closed,
+    What's Up featured + past events → portfolio entry in view, film poster/play/controls, stills, no em dashes, live bar, nav, Command slot times
+    saved + public, Email everyone peek + send + log, Mark paid. Harness: Command e2e via `e2e/app_e2e.py` (email captured to mail.jsonl, so Email
+    everyone doesn't 503); a fresh DB gives the admin an enquiry token only on the SECOND boot; the order endpoint allows 8 orders per IP per 10 min
+    (clear `ratelimit._hits` between test sections); nav dropdown text needs `text_content()` (it's visibility-hidden until hover).
+  - **For Ellice:** after the deploy the page is on her Pre-orders as "Christmas with The Creatiste Catering". Set the time slots there when decided
+    (each collection point has its own), then "Email everyone". Mark paid = accept (sends the confirmation). Optional: "Most boxes to take" caps sets.
+
 
 ### DEPLOYING THE CATERING SITE (Cloudflare Pages — Ellice does this once; ~10 minutes)
 1. Cloudflare dashboard (the **jill+quinton** account) → Workers & Pages → Create → Pages → **Connect to Git** → repo
