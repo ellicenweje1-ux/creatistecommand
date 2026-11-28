@@ -76,7 +76,7 @@ export default function Portfolio() {
                 </Reveal>
                 <Reveal delay={2}><p className="lede mt-4 max-w-xl text-ink/75" data-work-body>{f.body}</p></Reveal>
                 {f.photos?.length ? (
-                  <Reveal delay={3} as="ul" className="mt-7 grid max-w-xl grid-cols-3 gap-2 sm:gap-3" data-work-photos>
+                  <Reveal delay={3} as="ul" className={`mt-7 grid max-w-xl gap-2 sm:gap-3 ${f.photos.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`} data-work-photos>
                     {f.photos.map((p) => <li key={p.src}><img src={asset(p.src)} alt={p.alt} loading="lazy" className="aspect-[3/4] w-full object-cover" /></li>)}
                   </Reveal>
                 ) : null}
@@ -118,8 +118,9 @@ function Film({ v }) {
       <video ref={ref} src={asset(v.src)} poster={asset(v.poster)} preload="none" playsInline controls={playing} aria-label={v.title}
         className="absolute inset-0 h-full w-full object-cover" onPlay={() => setPlaying(true)} data-film-video />
       {!playing ? (
-        <button type="button" onClick={play} className="group absolute inset-0 flex items-center justify-center bg-ink/15 transition-colors hover:bg-ink/5" aria-label={`Play: ${v.title}`} data-film-play>
-          <span className="flex h-20 w-20 items-center justify-center rounded-full border border-ivory/70 bg-ink/55 backdrop-blur-sm transition-transform duration-300 group-hover:scale-105">
+        <button type="button" onClick={play} className="group absolute inset-0 bg-ink/15 transition-colors hover:bg-ink/5" aria-label={`Play: ${v.title}`} data-film-play>
+          {/* The play circle sits in the middle unless the film says otherwise (`playY`), so it never hides the shot. */}
+          <span className="absolute left-1/2 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border border-ivory/70 bg-ink/55 backdrop-blur-sm transition-transform duration-300 group-hover:scale-105" style={{ top: v.playY || '50%' }} data-film-circle>
             <svg viewBox="0 0 24 24" className="ml-1 h-8 w-8 text-ivory" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
           </span>
           <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-ink/80 to-transparent px-4 pb-4 pt-10 font-body text-[11px] uppercase tracking-eyebrow text-ivory/90">

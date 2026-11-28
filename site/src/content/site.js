@@ -376,7 +376,7 @@ export const NOW = {
       name: 'Christmas with The Creatiste Catering',
       sub: '5 trays · 1 price',
       when: 'Collect Thursday 24 December · pre-orders close 17 December, 9am',
-      detail: 'Providing our clients & friends with the perfect accompaniments to your Christmas spread this year, full of flavour, full of colour. Five trays, each feeding 10 to 15 people: jollof rice, mac & cheese, cranberry & smoked turkey cornbread stuffing, orange & maple rainbow carrots & parsnips, and roasted spiced plantain halves.',
+      detail: 'Providing our clients & friends with the perfect accompaniments to your Christmas spread this year, full of flavour, full of colour. Five trays, each feeding 10 to 15 people.',
       // The Black Friday price leads until the sale ends (end of Saturday 5 December, London time), then the full price.
       meta: londonNow() < '2026-12-06T00:00' ? ['£219 Black Friday price', 'Until Sat 5 Dec, then £250', 'Collect Thu 24 Dec', 'W5 or SW15'] : ['5 trays · £250', 'Collect Thu 24 Dec', 'W5 or SW15', 'Closes 17 Dec, 9am'],
       footnote: 'Special delivery available for a surcharge, confirmed by email.',
@@ -400,9 +400,9 @@ export const NOW = {
       kind: 'Pop-up',
       name: 'Soulfood Friday 2.0',
       sub: 'Thanksgiving pop-up',
-      when: 'Friday 20 November · 6.30pm till late · East Croydon',
+      when: 'Friday 20 November · 6.30pm till late · London',
       detail: 'We’re back. Come. Eat. Be thankful. A one-night Thanksgiving soul food table. RSVPs are open and spaces are limited.',
-      meta: ['Fri 20 Nov', '6.30pm till late', 'East Croydon'],
+      meta: ['Fri 20 Nov', '6.30pm till late', 'London'],
       footnote: 'Live updates via Partiful: RSVP to get them.',
       flyer: { src: '/flyers/soulfood-friday-2.webp', alt: 'Flyer: We’re back. Soulfood Friday 2.0, a Thanksgiving pop-up on Friday 20 November in London. Come. Eat. Be thankful. RSVPs open, limited spaces.' },
       preorder: { label: 'Pre-order now', to: '/soulfood' },
@@ -432,7 +432,7 @@ export const PAST_EVENTS = {
       kind: 'Pop-up',
       name: 'Soulfood Friday 2.0',
       sub: 'Thanksgiving pop-up',
-      when: 'Friday 20 November 2026 · East Croydon',
+      when: 'Friday 20 November 2026 · London',
       detail: 'A one-night Thanksgiving soul food table: smothered cajun butter wings, jerk pot roast, crispy fried shrimp with hot honey, sweet potato yams, creamy mac, smoked turkey greens, honey butter cornbread and plantain caramel sponge cake. RSVPs filled, so we opened more spaces.',
       flyer: { src: '/flyers/soulfood-friday-2.webp', alt: 'Flyer: We’re back. Soulfood Friday 2.0, a Thanksgiving pop-up on Friday 20 November in London.' },
       work: 'Soulfood Friday 2.0',
@@ -473,7 +473,7 @@ export const SOULFOOD = {
   name: 'Soulfood Friday 2.0',
   tag: 'soulfood friday 2.0',
   when: 'friday 20 november',
-  where: 'east croydon · 6.30pm till late',
+  where: 'london · 6.30pm till late',
   sub: 'A one-night Thanksgiving soul food pop-up. On the night it’s first come, first served, so pre-order now, pay online, and your food is boxed and waiting under your name.',
   cover: { src: '/flyers/soulfood/the-menu.webp', alt: 'Soulfood Friday 2.0, the menu. Friday 20 November. First come, first served: don’t be late, or pre-order now.' },
   rsvp: 'https://partiful.com/e/W4FoWq5EC4V1RDj6lua7?c=U5d0J40B',
@@ -499,7 +499,7 @@ export const SOULFOOD = {
   prices: [['combo 1', '1 protein + 3 sides', 17], ['combo 2', '2 proteins + 3 sides', 21], ['combo 3', '2 proteins + 4 sides', 23], ['all in', '3 proteins + all sides', 30]],
   addOns: [['add dessert', 6.5], ['extra protein', 5.5], ['extra side', 3.5]],
   notes: ['Vegetarian? Pick the deep fried smoked tofu in place of any protein.', 'Tap a card to see it full size.'],
-  collect: 'Collect under your name at the pop-up in East Croydon on Friday 20 November, from 6.30pm. Live updates via Partiful, and we will message you before the night.',
+  collect: 'Collect under your name at the pop-up in London on Friday 20 November, from 6.30pm. Live updates via Partiful, and we will message you before the night.',
   terms: 'Pre-orders are paid in advance and collected on the night. Can’t make it? Tell us before pre-orders close and we will refund you; after that, payment is non-refundable as your food is made for you.',
   closed: {
     closed: ['Pre-orders have closed.', 'Thank you to everyone who ordered. Come down on the night: it’s first come, first served.'],
@@ -523,7 +523,7 @@ export const SOULFOOD = {
         { id: 'dessert', label: 'Dessert', pick: 'whipped cream or custard', min: 1, max: 1, options: SF_DESSERTS.map((name) => ({ name })) },
       ] },
     ],
-    slots: [{ id: 'popup', label: 'Collect at the pop-up', place: 'East Croydon', time: '6.30pm till late' }],
+    slots: [{ id: 'popup', label: 'Collect at the pop-up', place: 'London', time: '6.30pm till late' }],
     delivery: { enabled: false },
   },
 }
@@ -700,14 +700,14 @@ export const PORTFOLIO = {
      profession or company (`role`) and the month of the booking (`date`), then the description (`body`). `logo` is the
      client's logo or photo for the circle beside the name (files in /photos/clients/). */
   features: [
-    { umbrella: 'Pop-ups & Events', service: 'Brand-led Pop-up', name: 'Soulfood Friday 2.0', role: 'Our own Thanksgiving pop-up · East Croydon', date: '20 November 2026',
-      // The film plays in the photo slot (poster = a still from it); `photos` are stills from the night, under the description.
-      video: { src: '/video/soulfood-friday-2.mp4', poster: '/photos/soulfood/poster.webp', title: 'Soulfood Friday 2.0, the film', length: '0:46' },
-      photo: '/photos/soulfood/poster.webp', logo: '/photos/soulfood/logo.webp',
+    { umbrella: 'Pop-ups & Events', service: 'Brand-led Pop-up', name: 'Soulfood Friday 2.0', role: 'Our own Thanksgiving pop-up · London', date: '20 November 2026',
+      // The film plays in the photo slot (poster = Ellice seasoning a plate on the night); `photos` sit under the description.
+      // `playY` sets how far down the play button sits, so it doesn't cover the seasoning falling onto the plate.
+      video: { src: '/video/soulfood-friday-2.mp4', poster: '/photos/soulfood/cover.webp', title: 'Soulfood Friday 2.0, the film', length: '0:46', playY: '76%' },
+      photo: '/photos/soulfood/cover.webp', logo: '/photos/soulfood/logo.webp',
       photos: [
-        { src: '/photos/soulfood/honey-drizzle.webp', alt: 'Hot honey drizzled over a loaded plate: wings, jerk pot roast, greens, corn and cornbread' },
-        { src: '/photos/soulfood/plantain-cake.webp', alt: 'Plantain caramel sponge cake with caramelised apples and whipped cream' },
-        { src: '/photos/soulfood/the-room.webp', alt: 'The room set for the night, with the hot line of chafing dishes' },
+        { src: '/photos/soulfood/plate.webp', alt: 'A loaded Soulfood Friday plate: crispy fried shrimp, smoked turkey greens, sweet potato yams, creamy mac, honey butter cornbread and garlic parm corn' },
+        { src: '/photos/soulfood/plating.webp', alt: 'Ellice moving crispy fried shrimp from the fryer into a tray on the night' },
       ],
       body: 'Our second soul food night, hosted by us for Thanksgiving. Everything was cooked ahead and served hot from the line, with guests building their own plates: smothered cajun butter wings, jerk pot roast with butter beans, crispy fried shrimp and deep fried smoked tofu with a hot honey drizzle, sweet potato yams, creamy mac, smoked turkey greens, garlic parm corn, honey butter cornbread and croissant milk rolls, finished with plantain caramel sponge cake. RSVPs filled ahead of the night, so we opened more spaces, and pre-orders were boxed and waiting under each name.' },
     { umbrella: 'Private Catering', service: 'Corporate Curations', name: 'Forte Network', role: 'Autumn Apex Fitness Event', date: 'September 2025',

@@ -1244,6 +1244,12 @@ Command** (matched by the email used on invoices); the £15 is **non-refundable,
     (clear `ratelimit._hits` between test sections); nav dropdown text needs `text_content()` (it's visibility-hidden until hover).
   - **For Ellice:** after the deploy the page is on her Pre-orders as "Christmas with The Creatiste Catering". Set the time slots there when decided
     (each collection point has its own), then "Email everyone". Mark paid = accept (sends the confirmation). Optional: "Most boxes to take" caps sets.
+  - **Same-day tweaks (her "All good" list):** the What's Up Christmas description ends at "Five trays, each feeding 10 to 15 people." (no tray
+    list); the Soulfood film cover is HER seasoning shot (`photos/soulfood/cover.webp`, 900px) and the three video stills are replaced by her
+    two photos (`plate.webp`, `plating.webp`; the photo row is 2 columns when there are 2); the film's play circle sits at `video.playY` (76%)
+    so it doesn't hide the seasoning falling onto the plate (`Film` in Portfolio.jsx, default 50%); **"East Croydon" now reads "London"
+    everywhere on the site** (What's Up, past events, /soulfood, portfolio). Command's own Soulfood record (`SOULFOOD_OFFER`, her saved page)
+    still says East Croydon: internal only, the page is finished and `apply_owner_offers` no longer touches it. Playwright 34/34.
 
 
 ### DEPLOYING THE CATERING SITE (Cloudflare Pages — Ellice does this once; ~10 minutes)
