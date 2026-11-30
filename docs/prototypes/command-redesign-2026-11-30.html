@@ -170,13 +170,14 @@ pre{background:var(--paper);border:1px solid var(--line2);border-radius:12px;pad
 .empty{color:var(--faint);font-size:14px;padding:6px 0}
 .note{font-size:13px;color:var(--faint);margin-top:10px}
 .daypanel{margin-top:12px}
+.ctime{display:flex;align-items:center;justify-content:space-between;font:600 16px 'Playfair Display',serif;color:var(--gold);padding:14px 0 4px;border-bottom:1px solid var(--line)}
 </style>
 <div class="stage">
   <aside class="guide" id="guide">
     <svg class="mark" width="34" height="74" viewBox="316 10 414 888" aria-hidden="true"><path d="M545 20C558 120 602 208 608 292 612 385 558 462 505 542 455 618 418 692 402 778 355 700 326 628 344 552 364 466 480 368 508 284 531 205 542 112 545 20Z" fill="#BFA987"/><path d="M688 462C720 560 698 668 625 762 590 810 570 848 563 888 546 810 558 722 602 652 652 578 681 518 688 462Z" fill="#FFFBF5"/></svg>
     <h1>Your Command, rebuilt around your day</h1>
     <p>Your website comes first. You choose the tools. Every job flows from enquiry to delivery in one place, and typing suggests from your own menu.</p>
-    <div class="stat"><div><b>5</b>places to go, not 24</div><div><b id="gcount">16</b>tools on, the rest off</div><div><b>1</b>page per job, start to finish</div></div>
+    <div class="stat"><div><b>5</b>places to go, not 24</div><div><b id="gcount">16</b>tools on, the rest off</div><div><b>1</b>running order a day, written for you</div></div>
     <ol class="steps" id="gsteps"></ol>
     <p style="font-size:14px">Prototype for The Creatiste Catering. Menu, prices and services come from your website; clients and past jobs are samples. Nothing here reaches your real Command.</p>
   </aside>
@@ -203,8 +204,8 @@ const workday = (s) => (dow(s) === 0 ? addD(s, -1) : s); // Sundays off: a step 
 
 /* ---------- her business, from her website ---------- */
 const SERVICES = [
-  { id: 'batch', name: 'Batchfully Made', cat: 'Meal prep, delivered', day: 'Deliver', shop: -1, prep: -1, time: '14:00' },
-  { id: 'sorted', name: 'Sorted & Served', cat: 'Your ingredients, our hands', day: 'Deliver', shop: null, prep: -1, time: '14:00' },
+  { id: 'batch', name: 'Batchfully Made', cat: 'Meal prep, delivered', day: 'Deliver', shop: -1, prep: 0, pl: 'Cook', time: '14:00' },
+  { id: 'sorted', name: 'Sorted & Served', cat: 'Your ingredients, our hands', day: 'Deliver', shop: null, prep: 0, pl: 'Cook', time: '14:00' },
   { id: 'home', name: 'The Home Edit', cat: 'In your home', day: 'Cook at the client’s home', shop: -1, prep: null, time: '10:00' },
   { id: 'corp', name: 'Corporate Curations', cat: 'Private catering', day: 'Serve', shop: -2, prep: -1, time: '12:30' },
   { id: 'priv', name: 'Private & Personal', cat: 'Private catering', day: 'Serve', shop: -2, prep: -1, time: '18:00' },
@@ -213,6 +214,7 @@ const SERVICES = [
   { id: 'cd', name: 'Clean Dream', cat: 'Weekday lunches', day: 'Deliver', shop: 0, prep: null, time: '13:00' },
 ];
 const svc = (id) => SERVICES.find((s) => s.id === id) || { id: '', name: 'Service', day: 'Service day', shop: -1, prep: -1, time: '' };
+const stepName = (j, x) => (x.k === 'shop' ? 'Shop' : svc(j.service).pl || 'Prep');
 
 // Batchfully Made price list, exactly as on thecreatistecatering.com (32oz / 58oz)
 const SITE_LIST = [
@@ -233,6 +235,8 @@ const USED = [
   { n: 'Corporate lunch · per head', p: 26, src: 'Used before' }, { n: 'Staffing · per hour', p: 18, src: 'Used before' },
   { n: 'Delivery · per mile', p: 0.65, src: 'Used before' }, { n: 'Date-hold deposit already paid', p: -15, src: 'Used before' },
 ];
+// Her own dishes, learned from invoices she has sent, named the way she writes them
+[['Skinless jerk thigh', 9, 15], ['Teriyaki drums', 8.5, 14], ['Ginger soy beef', 9.5, 15.5]].forEach(([n, a, b]) => USED.push({ n: n + ' 32oz', p: a, src: 'Your dish' }, { n: n + ' 58oz', p: b, src: 'Your dish' }));
 const PER_GUEST = { bar: 'The Loaded Bar · per guest', table: 'The Creatiste Table · per guest', corp: 'Corporate lunch · per head' };
 
 // What a dish needs from the shops, and what has to happen in the kitchen (learned from past jobs; sample)
@@ -325,6 +329,8 @@ function seed() {
       { id: 'tolu', name: 'Tolu Martins', phone: '07700 900775', email: 'tolu.martins@example.com', note: 'Tenth anniversary dinner.' },
       { id: 'hannah', name: 'Hannah Cole', company: 'Northwind Studio', phone: '020 7946 0418', email: 'hannah@northwind.example', note: 'Office lunches, invoice the studio.' },
       { id: 'sophie', name: 'Sophie Grant', phone: '07700 900932', email: 'sophie.grant@example.com', note: 'Runs a supper club in Brixton.' },
+      { id: 'marcia', name: 'Marcia Bennett', regular: true, phone: '07700 900463', email: 'marcia.bennett@example.com', note: 'Weekly Batchfully Made. Small portions, extra plantain.' },
+      { id: 'kofi', name: 'Kofi Mensah', regular: true, phone: '07700 900586', email: 'kofi.mensah@example.com', note: 'Weekly Batchfully Made, small sizes.' },
     ],
     enquiries: [
       { id: 'e1', client: 'amara', lane: 'Private Catering', service: 'bar', date: '2026-12-19', guests: 60, area: 'SE15', budget: '£1,500 to £2,000', when: '2 hours ago', status: 'new',
@@ -339,6 +345,10 @@ function seed() {
     requests: [{ id: 'r1', client: 'priya', service: 'batch', asked: 'Sat 28 Nov', dates: [{ d: '2026-12-08', st: 'asked' }, { d: '2026-12-15', st: 'asked' }] }],
     holds: [],
     invoices: [
+      { id: 'i44', no: '44251126', client: 'marcia', service: 'batch', day: '2026-11-30', time: '11:00', status: 'paid', job: 'j5',
+        lines: [L('Baked plantain 32oz', 1, 6), L('Creamy red potato mash 32oz', 1, 6.5), L('Mac & cheese 17oz foil pack', 1, 6), L('Skinless jerk thigh 32oz', 1, 9), L('Skinless jerk thigh 58oz', 1, 15)] },
+      { id: 'i45', no: '45251126', client: 'kofi', service: 'batch', day: '2026-11-30', time: '12:00', status: 'paid', job: 'j6',
+        lines: [L('Garlic & herb prawns 32oz', 1, 13), L('Teriyaki drums 32oz', 1, 8.5), L('Chicken pasta 32oz', 1, 8), L('Ginger soy beef 32oz', 1, 9.5), L('Prawn pasta 32oz', 1, 10), L('Roast cubed sweet potato 32oz', 1, 6), L('Fragrant coconut white rice 32oz', 1, 6)] },
       { id: 'i47', no: '47271126', client: 'jade', service: 'batch', day: '2026-12-01', time: '14:00', status: 'paid', job: 'j1',
         lines: [L('Chicken thigh 58oz', 2, 15), L('Seasoned rice 58oz', 2, 8.5), L('Salmon 32oz', 2, 10), L('Honey glazed carrots 58oz', 1, 8.5), L('Sweet potato & halloumi hash 32oz', 1, 7), L('Garlic white sauce', 2, 2)] },
       { id: 'i46', no: '46261126', client: 'hannah', service: 'corp', day: '2026-12-11', time: '12:30', status: 'sent', job: 'j3',
@@ -347,7 +357,9 @@ function seed() {
         lines: [L('The Creatiste Table · per guest', 10, 75)] },
     ],
     jobs: [
-      { id: 'j1', client: 'jade', service: 'batch', day: '2026-12-01', time: '14:00', status: 'paid', inv: 'i47', days: [{ id: uid(), k: 'shop', d: '2026-11-30' }, { id: uid(), k: 'prep', d: '2026-11-30' }],
+      { id: 'j5', client: 'marcia', service: 'batch', day: '2026-11-30', time: '11:00', status: 'paid', inv: 'i44', days: [{ id: uid(), k: 'shop', d: '2026-11-28', done: true }, { id: uid(), k: 'prep', d: '2026-11-30' }], shop: [], prep: [], notes: '' },
+      { id: 'j6', client: 'kofi', service: 'batch', day: '2026-11-30', time: '12:00', status: 'paid', inv: 'i45', days: [{ id: uid(), k: 'shop', d: '2026-11-28', done: true }, { id: uid(), k: 'prep', d: '2026-11-30' }], shop: [], prep: [], notes: 'Ring the bell twice.' },
+      { id: 'j1', client: 'jade', service: 'batch', day: '2026-12-01', time: '14:00', status: 'paid', inv: 'i47', days: [{ id: uid(), k: 'shop', d: '2026-11-30' }, { id: uid(), k: 'prep', d: '2026-12-01' }],
         shop: [I('Chicken thighs, boneless 3kg', 'Costco'), I('Salmon fillets 1kg', 'Costco'), I('Basmati rice 5kg', 'Costco', true), I('Carrots 2kg', 'Tesco'), I('Sweet potatoes 2kg', 'Tesco'), I('Halloumi x3', 'Tesco'), I('Greek yoghurt 1kg', 'Tesco')],
         prep: [P('Marinate chicken thighs (night before)'), P('Cook seasoned rice'), P('Glaze carrots'), P('Bake salmon (morning of)'), P('Make garlic white sauce'), P('Portion & label 8 containers and 2 sauce pots')],
         notes: 'No pork. Leave with the concierge if she’s out.' },
@@ -360,10 +372,10 @@ function seed() {
   };
 }
 let S;
-try { S = JSON.parse(localStorage.getItem('cc-proto-2') || 'null'); } catch (e) { S = null; }
+try { S = JSON.parse(localStorage.getItem('cc-proto-3') || 'null'); } catch (e) { S = null; }
 if (!S || !S.on || !S.jobs) S = seed();
 S.sheet = null;
-const save = () => { try { const c = { ...S, sheet: null, scrollTo: null, refocus: null }; localStorage.setItem('cc-proto-2', JSON.stringify(c)); } catch (e) { /* private window: fine */ } };
+const save = () => { try { const c = { ...S, sheet: null, scrollTo: null, refocus: null }; localStorage.setItem('cc-proto-3', JSON.stringify(c)); } catch (e) { /* private window: fine */ } };
 
 /* ---------- lookups ---------- */
 const client = (id) => S.clients.find((c) => c.id === id) || { id: '', name: 'New client', phone: '', email: '' };
@@ -408,7 +420,7 @@ function entriesOn(d) {
   S.jobs.forEach((j) => {
     const nm = first(client(j.client).name);
     if (j.day === d) out.push({ c: j.status === 'sent' || j.status === 'draft' ? 'pen' : 'job', icon: 'truck', label: nm + ' · ' + svc(j.service).day, sub: svc(j.service).name + (j.time ? ' · ' + fmtTime(j.time) : '') + ' · ' + statusOf(j)[0], go: ['job', j.id], o: 0 });
-    if (on('days')) (j.days || []).forEach((x) => { if (x.d === d) out.push({ c: 'step', icon: x.k === 'shop' ? 'cart' : 'knife', label: (x.k === 'shop' ? 'Shop' : 'Prep') + ' · ' + nm, sub: 'For ' + svc(j.service).name + ' on ' + fmt(j.day), go: ['job', j.id, x.k], o: x.k === 'shop' ? 1 : 2, step: x, job: j.id }); });
+    if (on('days')) (j.days || []).forEach((x) => { if (x.d === d) out.push({ c: 'step', icon: x.k === 'shop' ? 'cart' : 'knife', label: stepName(j, x) + ' · ' + nm, sub: 'For ' + svc(j.service).name + ' on ' + fmt(j.day), go: ['job', j.id, x.k], o: x.k === 'shop' ? 1 : 2, step: x, job: j.id }); });
   });
   S.holds.forEach((h) => { if (h.d === d) out.push({ c: 'pen', icon: 'flag', label: first(client(h.client).name) + ' · held', sub: svc(h.service).name + ' · date held' + (h.deposit ? ', £15 deposit owed' : ''), go: ['client', h.client], o: 0 }); });
   if (on('orders')) S.orders.forEach((o) => { if (o.d === d) out.push({ c: 'ord', icon: 'bag', label: o.t + ' · ' + o.n, sub: o.n + ' ' + o.u + (o.note ? ' · ' + o.note : ''), go: ['orders'], o: 3 }); });
@@ -425,6 +437,7 @@ function vIntro() {
     <li>${ic('globe', 18)}<span>Your site’s enquiry form, menus, services and order pages feed the Command.</span></li>
     <li>${ic('grid', 18)}<span>You switch on only the tools you use. The rest are off, not tucked under a menu.</span></li>
     <li>${ic('doc', 18)}<span>One job page holds the invoice, the days, the shopping list, the route and the prep list.</span></li>
+    <li>${ic('knife', 18)}<span>On a cook day, your running order and each client’s pack list are written from their invoices.</span></li>
     <li>${ic('spark', 18)}<span>Start typing and it suggests from your own menu and what you’ve used before.</span></li>
   </ul>
   <button class="btn gold wide" data-a="go" data-id="setup1">Start: link my website</button>
@@ -450,7 +463,8 @@ function vSetup2() {
   <button class="btn gold wide" style="margin-top:14px" data-a="finish">Open my Command</button>`;
 }
 function vToday() {
-  const ents = entriesOn(TODAY);
+  const cookIds = cookJobs(TODAY).map((j) => j.id);
+  const ents = entriesOn(TODAY).filter((e) => !(e.step && e.step.k === 'prep' && cookIds.includes(e.job)));
   const newE = S.enquiries.filter((e) => e.status === 'new');
   const asked = on('requests') ? S.requests.flatMap((r) => r.dates.filter((x) => x.st === 'asked').map((x) => ({ ...x, r }))) : [];
   const owed = on('invoices') ? S.invoices.filter((i) => i.status === 'sent') : [];
@@ -464,6 +478,7 @@ function vToday() {
     return `<div class="item"><div style="width:62px;flex:none"><div class="t1">${DAYN[dow(d)]}</div><div class="t3">${dt(d).getUTCDate()} ${MON[dt(d).getUTCMonth()]}</div></div><div class="grow">${e.length ? e.map((x) => `<button class="txt" style="display:block" data-a="open" data-id="${x.go.join('|')}">${esc(x.label)}</button>`).join('') : `<span class="t3">${dow(d) === 0 ? 'Day off' : 'Nothing booked'}</span>`}${o.length ? `<div class="t3">${esc(o.map((x) => x.label).join(', '))}</div>` : ''}</div></div>`; }).join('');
   const jots = S.jots.map((j) => `<div class="item"><span class="txt">${esc(j.t)}</span>${on('shopping') ? `<button class="chip" data-a="jotto" data-id="${j.id}" data-x="shop">${ic('cart', 14)}</button>` : ''}${on('prep') ? `<button class="chip" data-a="jotto" data-id="${j.id}" data-x="prep">${ic('knife', 14)}</button>` : ''}<button class="x" aria-label="Done" data-a="jotdel" data-id="${j.id}">${ic('check', 18)}</button></div>`).join('');
   return `<h1>Good morning, Ellice</h1><p class="lede">Monday 30 November</p><div class="chips" style="margin:-4px 0 4px">${on('invoices') ? `<button class="chip gold" data-a="invnew" data-id="">${ic('plus', 13)} New invoice</button>` : ''}<button class="chip gold" data-a="holdsheet" data-id="">${ic('plus', 13)} Hold a date</button></div>
+  ${cookHtml(TODAY)}
   ${on('mise') ? `<div class="card gold"><div class="row"><span style="color:var(--gold)">${ic('spark')}</span><input class="inp" id="mise" data-enter="mise" placeholder="Tell Mise: “Hannah paid £735”" autocomplete="off"></div></div>` : ''}
   ${wait.length ? `<div class="sec">Waiting for you</div>${wait.join('')}` : ''}
   <div class="sec">Today</div><div class="card" style="padding:4px 14px">${ents.length ? ents.map((e) => entryRow(e, true)).join('') : '<p class="empty">Nothing on today.</p>'}</div>
@@ -555,13 +570,13 @@ function listCard(j, kind) {
 function vJob(id) {
   const j = job(id); if (!j) return '<p class="empty">Not found.</p>';
   const c = client(j.client), s = svc(j.service), i = j.inv ? inv(j.inv) : null, [stL, stC] = statusOf(j);
-  const dayRows = on('days') ? `<div class="sec">The days</div><div class="card" style="padding:4px 14px">${j.days.slice().sort((a, b) => a.d.localeCompare(b.d)).map((x) => `<div class="item">${tickBtn(x.done, 'stepdone', j.id, x.id)}<div class="grow"><div class="t1">${x.k === 'shop' ? 'Shop' : 'Prep'}</div><div class="t3">${fmt(x.d)}${x.d === TODAY ? ' · today' : ''}</div></div></div>`).join('')}<div class="item"><span class="tick" style="border-color:var(--gold);color:var(--gold)">${ic('truck', 15)}</span><div class="grow"><div class="t1">${esc(s.day)}</div><div class="t3">${fmt(j.day)}${j.time ? ' · ' + fmtTime(j.time) : ''}</div></div></div><button class="btn sm wide" style="margin:6px 0 10px" data-a="plan" data-id="${j.id}">Change the days</button></div>` : '';
+  const dayRows = on('days') ? `<div class="sec">The days</div><div class="card" style="padding:4px 14px">${j.days.slice().sort((a, b) => a.d.localeCompare(b.d)).map((x) => `<div class="item">${tickBtn(x.done, 'stepdone', j.id, x.id)}<div class="grow"><div class="t1">${stepName(j, x)}</div><div class="t3">${fmt(x.d)}${x.d === TODAY ? ' · today' : ''}</div></div></div>`).join('')}<div class="item"><span class="tick" style="border-color:var(--gold);color:var(--gold)">${ic('truck', 15)}</span><div class="grow"><div class="t1">${esc(s.day)}</div><div class="t3">${fmt(j.day)}${j.time ? ' · ' + fmtTime(j.time) : ''}</div></div></div><button class="btn sm wide" style="margin:6px 0 10px" data-a="plan" data-id="${j.id}">Change the days</button></div>` : '';
   const menu = i && on('invoices') ? `<div class="sec">On the menu <span class="t3">from invoice ${esc(i.no)}</span></div><div class="card" style="padding:4px 14px">${i.lines.filter((l) => l.p > 0).map((l) => `<div class="item"><span style="width:34px;color:var(--gold)">${l.q}×</span><span class="grow">${esc(l.n)}</span></div>`).join('')}</div>` : '';
   return `<div class="card"><div class="row"><button class="grow" style="background:none;border:0;padding:0;text-align:left" data-a="open" data-id="client|${c.id}"><div class="t1" style="font-size:20px;font-family:'Playfair Display',serif">${esc(c.name)}</div><div class="t2">${esc(s.name)}</div></button><span class="badge ${stC}">${stL}</span></div>
   <div class="row" style="margin-top:10px"><span style="color:var(--gold)">${ic('truck', 18)}</span><div class="grow t1">${esc(s.day)} · ${fmt(j.day)}${j.time ? ' · ' + fmtTime(j.time) : ''}</div></div>
   ${i && on('invoices') ? `<button class="row" style="margin-top:8px;width:100%;background:none;border:0;padding:0;text-align:left" data-a="open" data-id="invoice|${i.id}"><span style="color:var(--gold)">${ic('coins', 18)}</span><span class="grow t2">Invoice ${esc(i.no)}</span><span class="money t1">${money(total(i.lines))}</span>${ic('chev', 16)}</button>` : ''}
   ${!i && on('invoices') ? `<button class="btn sm" style="margin-top:10px" data-a="invjob" data-id="${j.id}">${ic('coins', 16)} Build the invoice</button>` : ''}</div>
-  ${dayRows}${menu}${on('shopping') ? listCard(j, 'shop') : ''}${on('prep') ? listCard(j, 'prep') : ''}
+  ${dayRows}${menu}${on('shopping') ? listCard(j, 'shop') : ''}${on('prep') ? (svc(j.service).pl === 'Cook' ? cookLink(j) : listCard(j, 'prep')) : ''}
   <div class="sec">Notes</div><textarea class="inp" id="notes" data-in="notes" data-id="${j.id}" placeholder="Anything to remember">${esc(j.notes)}</textarea>
   <div class="btns"><button class="btn" data-a="msg" data-id="${c.id}">${ic('msg', 18)} Message ${esc(first(c.name))}</button></div>`;
 }
@@ -587,7 +602,7 @@ function vDiary() {
   <div class="cal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((x) => `<div class="dow">${x}</div>`).join('')}${grid}</div>
   <div class="key"><span><i style="background:var(--gold)"></i>Paid & booked</span><span><i style="border:1px dashed var(--gold)"></i>Pencilled: invoice sent or date held</span>${on('days') ? `<span>${ic('cart', 13)}${ic('knife', 13)} Shop & prep days</span>` : ''}${on('orders') ? `<span>${ic('bag', 13)} Orders</span>` : ''}</div>
   <div class="daypanel"><div class="sec">${fmt(S.selDay)}${S.selDay === TODAY ? ' · today' : ''}${dow(S.selDay) === 0 ? ' · day off' : ''}</div><div class="card" style="padding:4px 14px">${sel.length ? sel.map((e) => entryRow(e, true)).join('') : '<p class="empty">Nothing on this day yet.</p>'}</div>
-  <div class="btns"><button class="btn sm" data-a="holdsheet" data-id="" data-x="day|${S.selDay}">${ic('flag', 16)} Hold this date</button>${on('invoices') ? `<button class="btn sm" data-a="invday" data-id="${S.selDay}">${ic('coins', 16)} Invoice for this day</button>` : ''}</div></div>`;
+  <div class="btns">${cookJobs(S.selDay).length ? `<button class="btn sm gold" data-a="open" data-id="cook|${S.selDay}">${ic('knife', 16)} Open the cook day</button>` : ''}<button class="btn sm" data-a="holdsheet" data-id="" data-x="day|${S.selDay}">${ic('flag', 16)} Hold this date</button>${on('invoices') ? `<button class="btn sm" data-a="invday" data-id="${S.selDay}">${ic('coins', 16)} Invoice for this day</button>` : ''}</div></div>`;
 }
 
 /* ---------- more, money, invoices ---------- */
@@ -626,9 +641,9 @@ function vInvEdit() {
   <label class="lab" for="f-client">Client</label><select class="inp" id="f-client" data-in="draft" data-f="client">${S.clients.map((c) => `<option value="${c.id}" ${c.id === d.client ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
   <label class="lab" for="f-svc">Service</label><select class="inp" id="f-svc" data-in="draft" data-f="service">${SERVICES.map((s) => `<option value="${s.id}" ${s.id === d.service ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
   <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px"><div><label class="lab" for="f-day">${esc(svc(d.service).day)} on</label><input type="date" class="inp" id="f-day" data-in="draft" data-f="day" value="${esc(d.day || '')}"></div><div><label class="lab" for="f-time">Time</label><input type="time" class="inp" id="f-time" data-in="draft" data-f="time" value="${esc(d.time || '')}"></div></div>
-  <label class="lab" for="ac-in-inv">What they’re having</label><input class="inp" id="ac-in-inv" data-ac="inv" data-enter="acadd" placeholder="Start typing: try sal, mac or loaded" autocomplete="off"><div class="sug" id="ac-inv"></div>
+  <label class="lab" for="ac-in-inv">What they’re having</label><input class="inp" id="ac-in-inv" data-ac="inv" data-enter="acadd" placeholder="Type it like your notes: s garlic prawn, l jerk, mac" autocomplete="off"><div class="sug" id="ac-inv"></div>
   <div class="card" style="padding:2px 14px;margin-top:10px">${lines || `<p class="empty">Nothing added yet. Suggestions come from ${S.linked.menu ? 'your website’s menu and ' : ''}invoices you’ve sent before.</p>`}${d.lines.length ? `<div class="total"><span>Total</span><span class="big">${money(total(d.lines))}</span></div>` : ''}</div>
-  <p class="note">Not on your menu? Type it with a price, like “Birthday cake £45”.</p>
+  <p class="note">S and L are 32oz and 58oz. Not on your menu? Type it with a price, like “Birthday cake £45”.</p>
   <details class="card"><summary class="t1" style="cursor:pointer">More options</summary><label class="lab" for="f-notes">Note on the invoice</label><textarea class="inp" id="f-notes" data-in="draft" data-f="notes">${esc(d.notes || '')}</textarea>${on('deposits') ? `<button class="btn sm" style="margin-top:10px" data-a="deduct">− Take off the £15 deposit</button>` : ''}<p class="note">Bank details, numbering and your logo come from Settings, set once.</p></details>`;
 }
 function vTools() {
@@ -653,8 +668,108 @@ function vMod(k) {
   const m = MODS.find((x) => x.k === k) || { n: 'Tool', d: '' };
   return `<h1>${esc(m.n)}</h1><p class="lede">${esc(m.d)}</p><div class="card"><p class="t2" style="margin:0 0 10px">Switched on. In the real Command this is the ${esc(m.n.toLowerCase())} page you already have, showing only because you chose it.</p><button class="btn sm" data-a="mod" data-id="${k}">Switch it off</button></div>`;
 }
+/* ---------- cook day: the running order and pack lists, written from the day's invoices ---------- */
+const SIZE_OF = (n) => (/ (32oz|17oz foil pack)$/.test(n) ? 'S' : / (58oz|23oz foil pack)$/.test(n) ? 'L' : '');
+const BASE_OF = (n) => n.replace(/ (32|58)oz$/, '').replace(/ (17|23)oz foil pack$/, '');
+const SHORT = { 'Creamy red potato mash': 'Creamy mash', 'Fragrant coconut white rice': 'Coconut rice', 'Garlic & herb prawns': 'Garlic prawns', 'Mac & cheese': 'Mac', 'Roast cubed sweet potato': 'Sweet potato', 'Whole roasted sweet potato': 'Whole sweet potato', 'Asparagus & tenderstem broccoli': 'Asparagus & tenderstem', 'Tomato & red pepper bulgur': 'Bulgur', 'Sweet potato & halloumi hash': 'Halloumi hash' };
+// What each dish asks of the cook morning: [block, step]. a = starches & roasting, m = mac & veg, b = bases & sauces (counted), c = mince & seafood, p = proteins (counted)
+const COOK = {
+  'Chicken pasta': [['a', 'Boil pasta'], ['b', 'Pasta base & season corn'], ['p', 'Boneless sweet chilli chicken, for the pasta']],
+  'Prawn pasta': [['a', 'Boil pasta'], ['b', 'Pasta base & season corn'], ['c', 'Cook prawns']],
+  'Sausage pasta': [['a', 'Boil pasta'], ['b', 'Pasta base & season corn'], ['c', 'Cook sausage']],
+  'Creamy Alfredo pasta': [['a', 'Boil pasta'], ['b', 'Alfredo sauce']], 'Tuna pasta salad': [['a', 'Boil pasta'], ['b', 'Tuna mix']],
+  'Fragrant coconut white rice': [['a', 'Rice on']], 'Seasoned rice': [['a', 'Rice on']], 'Rice & peas': [['a', 'Rice & peas on']], 'Tomato & red pepper bulgur': [['a', 'Bulgur on']],
+  'Creamy red potato mash': [['a', 'Steam potatoes']], 'Roast cubed sweet potato': [['a', 'Roast sweet potato']], 'Whole roasted sweet potato': [['a', 'Roast sweet potato']],
+  'Baked plantain': [['a', 'Roast plantain']], 'Sweet potato & halloumi hash': [['a', 'Roast sweet potato'], ['m', 'Halloumi hash']], 'Boiled eggs': [['a', 'Boil eggs']],
+  'Mac & cheese': [['m', 'Mac & cheese']], 'Honey glazed carrots': [['m', 'Glaze carrots']], 'Steamed mixed veg': [['m', 'Steam veg']], 'Asparagus & tenderstem broccoli': [['m', 'Asparagus & tenderstem']], 'Sweetcorn cobettes': [['m', 'Sweetcorn']],
+  'Ginger soy beef': [['c', 'Cook mince']], 'Beef mince': [['c', 'Cook mince']], 'Garlic & herb prawns': [['c', 'Cook prawns']], 'Turkey meatballs': [['c', 'Turkey meatballs']], 'Lamb koftas': [['c', 'Lamb koftas']], 'Tuna fishcakes': [['c', 'Tuna fishcakes']],
+  'Garlic white sauce': [['b', 'Garlic white sauce']], 'Sweet chilli BBQ sauce': [['b', 'Sweet chilli BBQ sauce']],
+};
+const PROTEINS = new Set(['Skinless jerk thigh', 'Teriyaki drums', 'Chicken thigh', 'Chicken wings', 'Chicken drumsticks', 'Salmon', 'Salmon bites', 'Blackened Cajun basa']);
+const ORDER = ['Boil pasta', 'Rice on', 'Rice & peas on', 'Bulgur on', 'Boil eggs', 'Steam potatoes', 'Roast sweet potato', 'Roast plantain', 'Mac & cheese', 'Halloumi hash', 'Glaze carrots', 'Steam veg', 'Cook mince', 'Cook prawns', 'Cook sausage'];
+const MERGE = ['Cook', 'Roast', 'Steam', 'Boil'];
+const rank = (p) => { const i = ORDER.indexOf(p); return i < 0 ? 99 : i; };
+const kid = (k) => k.replace(/[^a-z0-9]/gi, '_');
+const countText = (c) => [c.S ? c.S + ' small' : '', c.L ? c.L + ' large' : ''].filter(Boolean).join(' + ');
+const cookJobs = (d) => (on('prep') ? S.jobs.filter((j) => (j.status === 'paid' || j.status === 'booked') && j.inv && svc(j.service).pl === 'Cook' && (j.days || []).some((x) => x.k === 'prep' && x.d === d)).sort((a, b) => (a.time || '').localeCompare(b.time || '')) : []);
+const cookState = (d) => { S.cook = S.cook || {}; return (S.cook[d] = S.cook[d] || { done: {}, edits: {}, extra: [], packed: {} }); };
+function mergeSame(ps) { // "Cook mince" + "Cook prawns" -> "Cook mince & prawns"
+  const out = [];
+  ps.forEach((p) => { const [w, ...rest] = p.split(' '); const hit = MERGE.includes(w) && out.find((o) => o.w === w); if (hit) hit.rest.push(rest.join(' ')); else out.push({ w, rest: [rest.join(' ')] }); });
+  return out.map((o) => (o.w + ' ' + o.rest.join(' & ')).trim());
+}
+function cookPlan(d) {
+  const jobs = cookJobs(d), bl = { a: [], m: [], b: {}, c: [], p: {} }, lines = [];
+  jobs.forEach((j) => inv(j.inv).lines.forEach((l) => {
+    if (l.p <= 0) return;
+    const base = BASE_OF(l.n), size = SIZE_OF(l.n) || 'S';
+    const add = (k, phrase) => { if (k === 'b' || k === 'p') { const key = phrase || base; bl[k][key] = bl[k][key] || { S: 0, L: 0 }; bl[k][key][size] += l.q; } else if (!bl[k].includes(phrase)) bl[k].push(phrase); };
+    if (PROTEINS.has(base)) add('p', null);
+    (COOK[base] || []).forEach(([k, phrase]) => add(k, phrase));
+  }));
+  if (!jobs.length) return { jobs, lines };
+  const join = (arr) => mergeSame(arr.slice().sort((x, y) => rank(x) - rank(y))).join(' · ');
+  lines.push({ key: 't530', time: '5:30' }, { key: 'w', text: 'Wash & set up' });
+  if (bl.a.length) lines.push({ key: 'a', text: join(bl.a) });
+  if (bl.m.length) lines.push({ key: 'm', text: join(bl.m) });
+  Object.entries(bl.b).forEach(([p, c]) => lines.push({ key: 'b:' + p, text: p + ' · ' + countText(c) }));
+  if (bl.c.length) lines.push({ key: 'c', text: join(bl.c) });
+  const prot = Object.entries(bl.p);
+  if (prot.length) { lines.push({ key: 't730', time: '7:30' }); prot.forEach(([p, c]) => lines.push({ key: 'p:' + p, text: p + ' · ' + countText(c) })); }
+  lines.push({ key: 't900', time: '9:00' }, { key: 'z', text: 'Final pack up & get ready' });
+  return { jobs, lines };
+}
+function packList(j) { // her note's format: "S + L Skinless jerk thigh"
+  const agg = [];
+  inv(j.inv).lines.forEach((l) => { if (l.p <= 0) return; const base = BASE_OF(l.n), sz = SIZE_OF(l.n); let a = agg.find((x) => x.base === base); if (!a) { a = { base, sizes: [] }; agg.push(a); } a.sizes.push(l.q > 1 ? l.q + (sz ? ' ' + sz : '') : sz); });
+  return agg.map((a) => ({ key: j.id + '|' + a.base, text: (a.sizes.filter(Boolean).join(' + ') + ' ' + (SHORT[a.base] || a.base)).trim() }));
+}
+function cookHtml(d) {
+  const { jobs, lines } = cookPlan(d); if (!jobs.length) return '';
+  const st = cookState(d), all = lines.concat(st.extra), steps = all.filter((x) => !x.time);
+  const containers = jobs.reduce((t, j) => t + inv(j.inv).lines.filter((l) => SIZE_OF(l.n)).reduce((a, l) => a + l.q, 0), 0);
+  const rows = all.map((x) => {
+    const own = x.key.startsWith('x'), rm = own ? `<button class="x" aria-label="Remove" data-a="cookrm" data-id="${d}" data-x="${esc(x.key)}">${ic('x', 16)}</button>` : '';
+    if (x.time) return `<div class="ctime"><span>${esc(x.time)}</span>${rm}</div>`;
+    if (S.editing === 'c:' + x.key) return `<div class="item"><input class="inp" id="edit-c-${kid(x.key)}" data-enter="cookedit" data-id="${d}" data-x="${esc(x.key)}" value="${esc(st.edits[x.key] || x.text)}" autocomplete="off"><button class="btn sm gold" data-a="cookedit" data-id="${d}" data-x="${esc(x.key)}">Save</button></div>`;
+    return `<div class="item ${st.done[x.key] ? 'done' : ''}">${tickBtn(!!st.done[x.key], 'cooktick', d, x.key)}<button class="txt" data-a="cookeditstart" data-id="${esc(x.key)}">${esc(st.edits[x.key] || x.text)}</button>${rm}</div>`;
+  }).join('');
+  const packs = jobs.map((j) => {
+    const items = packList(j), done = items.filter((x) => st.packed[x.key]).length;
+    return `<div class="card"><div class="row"><div class="grow"><div class="t1">${esc(client(j.client).name)}</div><div class="t3">${esc(svc(j.service).day)}${j.time ? ' ' + fmtTime(j.time) : ''} · ${done} of ${items.length} packed</div></div><button class="btn sm" data-a="open" data-id="job|${j.id}">Job</button></div>${items.map((x) => `<div class="item ${st.packed[x.key] ? 'done' : ''}">${tickBtn(!!st.packed[x.key], 'packtick', d, x.key)}<span class="txt">${esc(x.text)}</span></div>`).join('')}</div>`;
+  }).join('');
+  return `<div class="card gold" id="sec-cook"><div class="row"><span style="color:var(--gold)">${ic('knife')}</span><div class="grow"><div class="t1">Cook day · ${esc(jobs.map((j) => first(client(j.client).name)).join(' and '))}</div><div class="t3">${containers} containers · written from their invoices, change anything</div></div></div></div>
+  <div class="sec">Running order <span class="t3">${steps.filter((x) => st.done[x.key]).length} of ${steps.length} done</span></div>
+  <div class="card" style="padding:2px 14px">${rows}<input class="inp" id="cookadd-${d}" data-enter="cookadd" data-id="${d}" placeholder="Add a line, or type 10.30 for a new time" autocomplete="off" style="margin:10px 0 12px"></div>
+  <div class="sec">Pack lists</div>${packs}`;
+}
+function vCook(d) { return `<h1>Cook day</h1><p class="lede">${fmt(d)}</p>${cookHtml(d) || '<p class="empty">No batch orders to cook on this day.</p>'}`; }
+function cookLink(j) {
+  const cd = (j.days.find((x) => x.k === 'prep') || {}).d, others = cd ? cookJobs(cd).filter((x) => x.id !== j.id).length : 0;
+  return `<div class="sec" id="sec-prep">Cooking</div><div class="card"><div class="t1">Cooked ${cd ? fmt(cd) : 'on its day'}${others ? ' with ' + others + ' other order' + (others > 1 ? 's' : '') : ''}</div><div class="t3">Its dishes go into that morning’s running order, and it gets its own pack list.</div>${cd && j.inv ? `<button class="btn sm" style="margin-top:10px" data-a="open" data-id="cook|${cd}">${ic('knife', 16)} Open the cook day</button>` : ''}</div>`;
+}
+const COOK_ACT = {
+  cooktick: (d, key) => { const st = cookState(d); st.done[key] = !st.done[key]; render(); },
+  packtick: (d, key) => { const st = cookState(d); st.packed[key] = !st.packed[key]; render(); },
+  cookeditstart: (key) => { S.editing = 'c:' + key; S.refocus = 'edit-c-' + kid(key); render(); },
+  cookedit: (d, key) => {
+    const st = cookState(d), el = document.getElementById('edit-c-' + kid(key)), v = el ? el.value.trim() : '';
+    if (v) { const own = st.extra.find((x) => x.key === key); if (own) own.text = v; else st.edits[key] = v; }
+    S.editing = null; render();
+  },
+  cookrm: (d, key) => { const st = cookState(d); st.extra = st.extra.filter((x) => x.key !== key); render(); },
+};
+const COOK_ENTER = {
+  cookadd: (el) => {
+    const t = el.value.trim(); if (!t) return;
+    const st = cookState(el.dataset.id), tm = t.match(/^(\d{1,2})(?:[.:](\d{2}))?\s*(am|pm)?$/i);
+    st.extra.push(tm ? { key: 'x' + uid(), time: tm[1] + ':' + (tm[2] || '00') + (tm[3] ? tm[3].toLowerCase() : '') } : { key: 'x' + uid(), text: t });
+    S.refocus = el.id; render();
+  },
+  cookedit: (el) => COOK_ACT.cookedit(el.dataset.id, el.dataset.x),
+};
 /* ---------- sheets ---------- */
-const STEPS = [['Link your website'], ['Choose your tools'], ['An enquiry arrives'], ['Build the invoice from your menu'], ['Paid, and it’s in your Diary'], ['Set shop, prep and delivery days'], ['Shop: list, suggestions, route'], ['Prep: tick it off'], ['A regular asks to hold a date']];
+const STEPS = [['Link your website'], ['Choose your tools'], ['An enquiry arrives'], ['Build the invoice from your menu'], ['Paid, and it’s in your Diary'], ['Set shop, prep and delivery days'], ['Shop: list, suggestions, route'], ['Cook day: the running order, written for you'], ['A regular asks to hold a date']];
 const waLink = (phone, txt) => { const d = phone.replace(/\D/g, ''); return 'https://wa.me/' + (d.startsWith('0') ? '44' + d.slice(1) : d) + '?text=' + encodeURIComponent(txt); };
 const mailLink = (email, subj, txt) => 'mailto:' + email + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(txt);
 function replyText(e, c) {
@@ -684,9 +799,9 @@ function sheet() {
   if (s.t === 'plan') {
     const j = job(s.id), sv = svc(j.service);
     b = `<h3>The days</h3><p class="t2">${esc(jobLabel(j))}, ${esc(sv.day.toLowerCase())} ${fmt(j.day)}. Suggested from how ${esc(sv.name)} usually runs. Move them to suit you.</p>
-    <div class="card" style="padding:4px 14px;margin-top:10px">${j.days.slice().sort((a, x) => a.d.localeCompare(x.d)).map((x) => `<div class="item"><span class="tick" style="border-color:var(--line2);color:var(--gold)">${ic(x.k === 'shop' ? 'cart' : 'knife', 15)}</span><div class="grow"><div class="t1">${x.k === 'shop' ? 'Shop' : 'Prep'}</div><div class="t3">${fmt(x.d)}</div></div><button class="iconbtn" aria-label="A day earlier" data-a="shift" data-id="${j.id}" data-x="${x.id}|-1">${ic('back', 16)}</button><button class="iconbtn" aria-label="A day later" data-a="shift" data-id="${j.id}" data-x="${x.id}|1">${ic('chev', 16)}</button><button class="x" aria-label="Remove" data-a="rmday" data-id="${j.id}" data-x="${x.id}">${ic('x', 16)}</button></div>`).join('')}
+    <div class="card" style="padding:4px 14px;margin-top:10px">${j.days.slice().sort((a, x) => a.d.localeCompare(x.d)).map((x) => `<div class="item"><span class="tick" style="border-color:var(--line2);color:var(--gold)">${ic(x.k === 'shop' ? 'cart' : 'knife', 15)}</span><div class="grow"><div class="t1">${stepName(j, x)}</div><div class="t3">${fmt(x.d)}</div></div><button class="iconbtn" aria-label="A day earlier" data-a="shift" data-id="${j.id}" data-x="${x.id}|-1">${ic('back', 16)}</button><button class="iconbtn" aria-label="A day later" data-a="shift" data-id="${j.id}" data-x="${x.id}|1">${ic('chev', 16)}</button><button class="x" aria-label="Remove" data-a="rmday" data-id="${j.id}" data-x="${x.id}">${ic('x', 16)}</button></div>`).join('')}
     <div class="item"><span class="tick" style="border-color:var(--gold);color:var(--gold)">${ic('truck', 15)}</span><div class="grow"><div class="t1">${esc(sv.day)}</div><div class="t3">${fmt(j.day)}${j.time ? ' · ' + fmtTime(j.time) : ''}</div></div></div></div>
-    <div class="btns"><button class="btn sm" data-a="addday" data-id="${j.id}" data-x="shop">${ic('plus', 16)} Shop day</button><button class="btn sm" data-a="addday" data-id="${j.id}" data-x="prep">${ic('plus', 16)} Prep day</button></div>
+    <div class="btns"><button class="btn sm" data-a="addday" data-id="${j.id}" data-x="shop">${ic('plus', 16)} Shop day</button><button class="btn sm" data-a="addday" data-id="${j.id}" data-x="prep">${ic('plus', 16)} ${esc(sv.pl || 'Prep')} day</button></div>
     <button class="btn gold wide" style="margin-top:12px" data-a="saveplan" data-id="${j.id}">Save to my Diary</button>`;
   }
   if (s.t === 'paid') {
@@ -709,8 +824,8 @@ function sheet() {
 
 /* ---------- render ---------- */
 const app = document.getElementById('app');
-const TITLES = { enquiry: 'Enquiry', client: 'Client', job: 'Job', money: 'Money', invoice: 'Invoice', invedit: 'Invoice', tools: 'Your tools', site: 'Your website', orders: 'Order pages', mod: 'More', setup1: 'Set up', setup2: 'Set up', enquiries: 'Enquiries', diary: 'Diary', clients: 'Clients', today: 'Today', more: 'More' };
-const VIEWS = { intro: vIntro, setup1: vSetup1, setup2: vSetup2, today: vToday, enquiries: vEnquiries, enquiry: vEnquiry, diary: vDiary, clients: vClients, client: vClient, job: vJob, more: vMore, money: vMoney, invoice: vInvoice, invedit: vInvEdit, tools: vTools, site: vSite, orders: vOrders, mod: vMod };
+const TITLES = { enquiry: 'Enquiry', client: 'Client', job: 'Job', money: 'Money', invoice: 'Invoice', invedit: 'Invoice', tools: 'Your tools', site: 'Your website', orders: 'Order pages', cook: 'Cook day', mod: 'More', setup1: 'Set up', setup2: 'Set up', enquiries: 'Enquiries', diary: 'Diary', clients: 'Clients', today: 'Today', more: 'More' };
+const VIEWS = { intro: vIntro, setup1: vSetup1, setup2: vSetup2, today: vToday, enquiries: vEnquiries, enquiry: vEnquiry, diary: vDiary, clients: vClients, client: vClient, job: vJob, more: vMore, money: vMoney, invoice: vInvoice, invedit: vInvEdit, tools: vTools, site: vSite, orders: vOrders, cook: vCook, mod: vMod };
 const ribbon = () => `<div class="ribbon"><span><b>Prototype</b> · sample data</span><span class="sp"></span><button data-a="tour">Tour</button><button data-a="restart">Restart</button></div>`;
 function tabs() {
   const n = S.enquiries.filter((e) => e.status === 'new').length;
@@ -734,6 +849,7 @@ function render() {
 }
 function guideActive() {
   const n = S.view.name, map = { setup1: 0, setup2: 1, enquiries: 2, enquiry: 2, invedit: 3, diary: 4, client: 8 };
+  if (n === 'cook' || (n === 'today' && S.lastStep === 7)) return 7;
   if (n === 'job') return S.sheet && S.sheet.t === 'plan' ? 5 : (S.lastStep === 7 ? 7 : 6);
   if (n === 'invoice' && S.sheet && S.sheet.t === 'paid') return 4;
   return map[n] ?? -1;
@@ -784,9 +900,12 @@ function candidates(kind, el) {
   return prepSugs(j);
 }
 function matches(kind, el) {
-  const q = el.value.trim().toLowerCase().replace(/\s*£?\d+(\.\d+)?$/, ''); if (!q) return [];
+  let q = el.value.trim().toLowerCase().replace(/\s*\u00a3?\d+(\.\d+)?$/, ''); if (!q) return [];
+  let size = '';
+  const sz = kind === 'inv' && q.match(/^(s|l|small|large)\s+(.+)$/);
+  if (sz) { size = sz[1][0]; q = sz[2]; }
   const words = q.split(/\s+/);
-  return candidates(kind, el).filter((c) => words.every((w) => c.n.toLowerCase().includes(w))).sort((a, b) => b.n.toLowerCase().startsWith(q) - a.n.toLowerCase().startsWith(q)).slice(0, 6);
+  return candidates(kind, el).filter((c) => words.every((w) => c.n.toLowerCase().includes(w)) && (!size || (size === 's' ? / (32oz|17oz)/.test(c.n) : / (58oz|23oz)/.test(c.n)))).sort((a, b) => b.n.toLowerCase().startsWith(q) - a.n.toLowerCase().startsWith(q)).slice(0, 6);
 }
 function acUpdate(el) {
   const kind = el.dataset.ac, box = document.getElementById('ac-' + kind); if (!box) return;
@@ -808,7 +927,7 @@ const ACT = {
   mod: (k) => { const m = MODS.find((x) => x.k === k); if (m.core) { toast(m.n + ' is always on'); return; } S.on[k] = !S.on[k]; S.preset = null; if (S.view.name === 'mod' && !S.on[k]) { S.view = S.back.pop() || { name: 'more' }; } render(); toast(m.n + (S.on[k] ? ' switched on' : ' switched off')); },
   preset: (i) => { const [, ks] = PRESETS[Number(i)]; MODS.forEach((m) => { S.on[m.k] = !!m.core || ks.includes(m.k); }); S.preset = Number(i); render(); },
   tour: () => { S.sheet = { t: 'tour' }; render(); },
-  restart: () => { try { localStorage.removeItem('cc-proto-2'); } catch (e) { /* fine */ } S = seed(); render(); },
+  restart: () => { try { localStorage.removeItem('cc-proto-3'); } catch (e) { /* fine */ } S = seed(); render(); },
   step: (k) => {
     k = Number(k); S.lastStep = k; S.sheet = null; S.editing = null; const app2 = () => { S.setupDone = true; };
     if (k === 0) { S.back = []; S.view = { name: 'setup1' }; }
@@ -817,7 +936,8 @@ const ACT = {
     else if (k === 3) { app2(); S.tab = 'enquiries'; const e = S.enquiries.find((x) => x.id === 'e1'); S.draft = draftFrom({ client: 'amara', service: 'bar', day: e.date, from: 'e1', guests: e.guests }); S.back = [{ name: 'enquiries' }, { name: 'enquiry', id: 'e1' }]; S.view = { name: 'invedit' }; }
     else if (k === 4) { app2(); S.tab = 'diary'; S.back = []; S.month = '2026-12'; S.selDay = '2026-12-01'; S.view = { name: 'diary' }; }
     else if (k === 5) { app2(); S.tab = 'diary'; S.back = [{ name: 'diary' }]; S.view = { name: 'job', id: 'j1' }; S.sheet = { t: 'plan', id: 'j1' }; }
-    else if (k === 6 || k === 7) { app2(); S.tab = 'today'; S.back = [{ name: 'today' }]; S.view = { name: 'job', id: 'j1' }; S.scrollTo = k === 6 ? 'shop' : 'prep'; }
+    else if (k === 6) { app2(); S.tab = 'today'; S.back = [{ name: 'today' }]; S.view = { name: 'job', id: 'j1' }; S.scrollTo = 'shop'; }
+    else if (k === 7) { app2(); S.tab = 'today'; S.back = []; S.view = { name: 'today' }; S.scrollTo = 'cook'; }
     else if (k === 8) { app2(); S.tab = 'clients'; S.back = [{ name: 'clients' }]; S.view = { name: 'client', id: 'priya' }; }
     render();
   },
@@ -828,7 +948,7 @@ const ACT = {
   openjob: (id) => { S.sheet = null; go('job', id); },
   day: (d) => { S.selDay = d; render(); },
   month: (n) => { let [y, m] = S.month.split('-').map(Number); m += Number(n); if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } S.month = `${y}-${String(m).padStart(2, '0')}`; render(); },
-  stepdone: (jid, sid) => { const x = job(jid).days.find((y) => y.id === sid); x.done = !x.done; render(); if (x.done) toast((x.k === 'shop' ? 'Shopping' : 'Prep') + ' done for ' + first(client(job(jid).client).name)); },
+  stepdone: (jid, sid) => { const x = job(jid).days.find((y) => y.id === sid); x.done = !x.done; render(); if (x.done) toast((x.k === 'shop' ? 'Shopping' : stepName(job(jid), x)) + ' done for ' + first(client(job(jid).client).name)); },
   tick: (jid, spec) => { const [l, id] = spec.split('|'), x = job(jid)[l].find((y) => y.id === id); x.done = !x.done; render(); },
   edititem: (id) => { S.editing = id; S.refocus = 'edit-' + id; render(); },
   saveedit: (jid, spec) => { const [l, id] = spec.split('|'), el = document.getElementById('edit-' + id), x = job(jid)[l].find((y) => y.id === id); if (el && el.value.trim()) x.n = el.value.trim(); S.editing = null; render(); },
@@ -887,6 +1007,7 @@ function linkJob(i, forJob) { // an invoice made from an existing job adopts it 
   if (!forJob) return; const fj = job(forJob), made = job(i.job); if (!fj || fj === made) return;
   S.jobs = S.jobs.filter((x) => x !== made); Object.assign(fj, { inv: i.id, status: i.status }); i.job = fj.id;
 }
+Object.assign(ACT, COOK_ACT);
 const IN = {
   filter: (el) => { S.filter = el.value; const b = document.getElementById('clientlist'); if (b) b.innerHTML = clientRows(S.filter); },
   notes: (el) => { const j = job(el.dataset.id); if (j) { j.notes = el.value; save(); } },
@@ -904,6 +1025,7 @@ const ENTER = {
   saveedit: (el) => ACT.saveedit(el.dataset.id, el.dataset.x),
   mise: (el) => { if (!el.value.trim()) return; el.value = ''; toast('Mise would sort that for you. In the prototype it just listens.'); },
 };
+Object.assign(ENTER, COOK_ENTER);
 document.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el) return; const f = ACT[el.dataset.a]; if (f) { e.preventDefault(); f(el.dataset.id, el.dataset.x, el); } });
 document.addEventListener('input', (e) => { const el = e.target; if (!el.dataset) return; if (el.dataset.ac) acUpdate(el); if (el.dataset.in && IN[el.dataset.in]) IN[el.dataset.in](el); });
 document.addEventListener('keydown', (e) => { const el = e.target; if (e.key === 'Enter' && el.dataset && el.dataset.enter && ENTER[el.dataset.enter]) { e.preventDefault(); ENTER[el.dataset.enter](el); } if (e.key === 'Escape' && S.sheet) ACT.closesheet(); });

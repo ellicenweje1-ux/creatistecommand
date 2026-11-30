@@ -180,6 +180,26 @@ All built + verified this wave (branch `claude/optimistic-meitner-yqvl2l`) — *
   6. **Today simplified** (waiting for you, today's ticks, jot pad, the week). Mise/Paid & booked/tidy-up become modules.
 - **Questions for her (asked in chat):** does the flow match how she works; which tools stay on (Mise, Paid & booked?);
   should a sent-but-unpaid invoice pencil its date (prototype: yes, dashed) or only paid ones show. **Build after her yes.**
+- **⚠️ KEY INPUT, same day (prototype Version 2): her real iPhone Notes page for "today's clients" (sent at 03:04).** It's a
+  **timed running order for ALL of the day's batch clients together** ("5.30 Wash" · "Boil pastas / Rice on / potato steaming /
+  sweet potato & plantain roasting" · "Mac made / fry plantain" · "Mix pasta base corn season x 2 Small" · "Cook mince & Prawns -
+  small sweet chilli for Pasta" · "7.30 am" · "Large + small skinless Jerk" · "A couple boneless sweet chilli for pasta" · "Teriyaki
+  drums" · "9 Final pack up & get ready" · a personal line "Tires"), then **one pack list per client** in **S/L shorthand** ("S Baked
+  Plantain", "S Creamy Mash", "Mac", "S + L Skinless Jerk Thigh"; S = 32oz, L = 58oz). LESSONS for the build:
+  (1) **for batch work the unit is the COOK DAY, not the job** — a per-job prep list is wrong for Batchfully Made; she cooks every
+  client's order in one morning run, ordered by stage (starches/roasting → mac/veg → bases → mince & seafood → proteins at 7:30 →
+  pack at 9); (2) every line is **derivable from that day's invoices** (she does the counting in her head today); (3) she names dishes
+  her own way (**Skinless jerk thigh, Teriyaki drums, Ginger soy beef, Coconut rice, Garlic prawn, Creamy mash, Mac**), several are
+  protein + flavour variants not on the site list, so the menu library must learn her names/aliases and the invoice must accept
+  "s garlic prawn" / "l jerk"; (4) **Batchfully cooks on the delivery morning, shopping the day before** (the live `OWNER_PRESET`
+  has prep 2→1 days before: wrong for the cook step); (5) free personal lines belong on the same page. **Prototype V2 builds all
+  of this:** Today on a cook day = "Cook day · <clients> · N containers" → running order generated from the invoices (dish → stage
+  table `COOK`, protein counts "1 small + 1 large", same-verb steps merged "Cook mince & prawns", fixed 5:30/7:30/9:00 blocks; tick,
+  tap-to-edit, add a line or "10.30" for a new time) → pack lists per client in her shorthand with ticks. Batch jobs' pages link to
+  their cook day instead of a prep list; event jobs (Corporate, Table, Loaded Bar) keep their own prep list. The sample clients in the
+  prototype are renamed (Marcia, Kofi) but their orders mirror her note exactly. Verified Playwright **50/50** (V2 test adds 16 checks).
+  **In the real build, the cook day goes in step 4 (job page) / step 6 (Today)**: generate from paid batch invoices whose cook day is
+  that date; remember her block times and her edits/order from last time; a per-dish "stage" set once (defaults from names).
 - **No version bump** (standing rule).
 
 ## Previous session (2026-10-24, twenty-eighth wave — THE CREATISTE CATERING public website, v1 built)
