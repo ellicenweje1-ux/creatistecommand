@@ -126,7 +126,63 @@ All built + verified this wave (branch `claude/optimistic-meitner-yqvl2l`) — *
 25. ✅ **Tasks: phone notification before a task times out** — full **Web Push**, *inert until VAPID keys are set*
     (house pattern). See the wave notes below for the env vars + the iOS "add to Home Screen" caveat.
 
-## Latest session (2026-10-24, twenty-eighth wave — THE CREATISTE CATERING public website, v1 built)
+### Fourth batch (2026-11-30) — THE REDESIGN BRIEF (supersedes piecemeal fixes)
+26. 🛠️ **Rebuild Command as a modular, site-linked platform** — prototype delivered for her approval, build NOT started.
+    See the 2026-11-30 session below. **Do not add features to the current UI before she answers on the prototype.**
+
+## Latest session (2026-11-30 — THE REDESIGN BRIEF: modular, site-linked Command; clickable prototype for approval)
+- **Her words (summarised closely):** Command should let *anyone with a website* link their site's features to the
+  back end first, then tailor Command from a **full list of customisable modules** that suit the business. "It suits
+  specifics I needed help with on the spot. It's no longer generic. Very over complicated and still not streamlined.
+  At this moment I don't use Command for what I initially made it for. It's overwhelming, over complicated, over done.
+  I still use my notes app. Everything should become seamless and effortless in one." Her flow for The Creatiste
+  Catering: (1) a client leaves an enquiry → a **very clear enquiry area** to review and answer; (2) for existing
+  clients she **builds an invoice from the menu items on her live site** → they pay → (3) it **lands in her diary**;
+  (4) she then sets **prep days, shop days, service/delivery day**; (5) a **hold-a-date** request lands in the
+  **client's area** to process; (6) **autocomplete**: typing a menu item suggests from past entries and her site;
+  (7) opening the job's **shop** part from the calendar gives an easy-to-type list with suggestions from recipes/menu
+  **plus the shop route**; (8) **prep**: easy to check, easy to edit lists.
+- **Diagnosis (why three rounds of "simplify" failed):** she said "over complicated, I still use my notepad" on 9 Nov and
+  "an absolute mess" on 16 Nov; each fix ADDED a layer (day shares, hold stages, service windows/packages/notice/request
+  days, Paid & booked flags, Mise with 15 tools + voice, the tidy-up engine, `nav_hidden` "More tools"). Today there are
+  **24 nav items**, **two overlapping job views** (Calendar job modal vs BookingDetail tabs), and her **site's menus live
+  in `site/src/content/site.js`, not in Command data**, so invoices can't suggest them. The answer is structural, not
+  another layer: fewer places, one job page, modules that are genuinely OFF (not tucked away), the site as the source.
+- **Delivered: clickable prototype (artifact) "Command Redesign Prototype"** — https://claude.ai/artifact/MWXEm6rqmaXaBEhynTX9So
+  (source kept at `docs/prototypes/command-redesign-2026-11-30.html`; open it in a browser). Phone-first, her brand,
+  her real services + Batchfully price list (37 dishes, 32/58oz prices) + Home Edit packages + Clean Dream; sample
+  clients. Shows: **Link your website** (6 linked parts: enquiry form, menus & price list, services, reserve your date,
+  order pages, reviews) → **Choose your tools** (29 modules in 4 always-on + Get booked / Get paid / Get ready / Run the
+  business; presets by business type, hers = 16 on) → **5 tabs: Today · Enquiries · Diary · Clients · More** → enquiry
+  (Reply with template → WhatsApp/email, Hold the date, Build invoice, Not for us) → **invoice with autocomplete** (site
+  menu + "used before"; per-guest line prefilled from the enquiry's guest count; "Birthday cake £45" typed-price lines;
+  More options collapsed) → **Mark paid → "It's in your Diary" → suggested shop/prep days** (from each service's usual
+  offsets, Sundays skipped) → **one Job page** (days with ticks, on-the-menu, shopping list with suggestion chips from
+  the dishes + "bought before", grouped by shop, **route → Google Maps**; prep list with "from last time" chips; notes)
+  → client page with **date requests to Accept / Can't do → held → deposit in → booked**. Switching a module off removes
+  it everywhere (e.g. Prep lists off → no prep section); unlinking the site menu removes its suggestions. Today has a
+  **jot pad** (her Notes-app habit) whose lines move onto a job's shopping/prep list. Verified with Playwright 34/34
+  (phone 390 + desktop 1440, zero page errors, no sideways scroll).
+- **Build plan once she approves (phased, all reversible, nothing deleted, data untouched):**
+  1. **Modules:** `users.modules` JSON (null = classic, everything as today, so other chefs see no change) + a
+     `frontend/src/modules.js` registry that gates nav, routes, Today cards, job sections and settings; replaces
+     `nav_hidden`/"More tools". 5-tab shell. Presets by business type. Setup wizard (link site → choose tools) for new chefs.
+  2. **Your website:** Settings → Your website with the linked parts. Her site: Command becomes the menu source of truth
+     (or the site build publishes its menus as JSON that Command reads); other chefs: paste a URL → read schema.org/menu
+     text through an SSRF-guarded fetch (reuse calsync's guard) → menu library; enquiry-form embed snippet + a lenient
+     form webhook (field aliases) for existing forms.
+  3. **Enquiries page** over enquiry-status bookings with the four actions.
+  4. **One Job page** merging the Calendar job modal + BookingDetail: days (job_plan steps as plain dates; no window UI),
+     menu from the invoice, the job's ShoppingList with suggestions (dishes → recipes/history, price book) + Maps route,
+     prep checklist, notes. Diary opens it; a shop/prep day opens it at that section.
+  5. **Invoice editor slimmed** (client, service, day/time, autocomplete from menu library + history, More options);
+     Mark paid → Diary + days sheet. Keep receipts/deposits/numbering behind it.
+  6. **Today simplified** (waiting for you, today's ticks, jot pad, the week). Mise/Paid & booked/tidy-up become modules.
+- **Questions for her (asked in chat):** does the flow match how she works; which tools stay on (Mise, Paid & booked?);
+  should a sent-but-unpaid invoice pencil its date (prototype: yes, dashed) or only paid ones show. **Build after her yes.**
+- **No version bump** (standing rule).
+
+## Previous session (2026-10-24, twenty-eighth wave — THE CREATISTE CATERING public website, v1 built)
 - Branch `claude/creatiste-catering-site-bh4dsh`. Ellice's ask: finally build the **official catering business
   website** (thecreatistecatering.com — domain owned, DNS at Cloudflare jill+quinton). A site had been made for her as
   a gift earlier in the year on a website builder, then effectively revoked; she sent a **screen recording of it** +
