@@ -231,6 +231,17 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   176582b). Pre-merge check: the new code booted on a copy of a database made by the live 176582b code: `invoices.service_steps` added,
   all 5 invoices identical in every original column, finance/today/standing/calendar/holds/pre-orders 200, all three phone feeds work
   (18/18); `npm run build` clean.
+- **"Still the old version" after the merge = the browser's saved copy of the page; fixed + merged the same evening.** The SPA
+  catch-all in `main.py` served `index.html` (and `sw.js`, `manifest.json`) with NO Cache-Control, so browsers used heuristic freshness
+  (10% of the file's age: a build 4 days old stays "fresh" ~10 hours) and the service worker's navigation handler (`fetch(request)`)
+  reused that copy, so the old bundle kept loading after every deploy (Render was fine). Fix: `main.py` sends `Cache-Control: no-cache`
+  on index.html / sw.js / manifest.json (hashed `/assets` unchanged) and `sw.template.js` fetches page navigations through `freshPage()`
+  = `new Request(request, {cache: 'no-cache'})` (falls back to `fetch(request)` if a browser can't copy a navigate request). Proven with
+  `scratchpad/stale_test.js` (real uvicorn + Chromium; the live 6d652ee build with its page dated 28 Nov, then the fixed build): first
+  open after the deploy still shows the old page, the new worker installs itself, the next open shows the new version, a fresh device gets
+  it at once, the offline shell still opens (10/10); the control run deploying a rebuild WITHOUT the fix still shows the old page on the
+  next open. A phone heals by itself: open once (the new worker installs), close fully, open again. **LESSON: always serve the SPA's HTML
+  and service worker with `Cache-Control: no-cache`.**
 - **No version bump** (standing rule).
 
 ### Follow-on (same 2 Dec session — THE CLASSIC REFERENCE: every live screen kept, with Keep marks)

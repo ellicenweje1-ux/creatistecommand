@@ -152,11 +152,18 @@ if config.FRONTEND_DIST.exists():
     if assets.exists():
         app.mount("/assets", StaticFiles(directory=assets), name="assets")
 
+    # The page itself, the offline worker and the manifest must be re-checked with the server every time:
+    # with no Cache-Control a browser may keep using an old copy for hours after a deploy (10% of its age),
+    # so a new version wouldn't show. "no-cache" = always ask "has it changed?" (a tiny 304 when it hasn't).
+    # The hashed files under /assets never change, so they keep being cached as before.
+    ALWAYS_CHECK = {"Cache-Control": "no-cache"}
+    ALWAYS_CHECK_FILES = {"index.html", "sw.js", "manifest.json"}
+
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
         if full_path.startswith(("api/", "uploads/")):
             return JSONResponse({"detail": "Not found"}, status_code=404)
         candidate = config.FRONTEND_DIST / full_path
         if full_path and candidate.is_file():
-            return FileResponse(candidate)
-        return FileResponse(config.FRONTEND_DIST / "index.html")
+            return FileResponse(candidate, headers=ALWAYS_CHECK if candidate.name in ALWAYS_CHECK_FILES else None)
+        return FileResponse(config.FRONTEND_DIST / "index.html", headers=ALWAYS_CHECK)
