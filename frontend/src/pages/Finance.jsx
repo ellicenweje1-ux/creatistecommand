@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useAuth } from '../auth'
@@ -12,14 +12,45 @@ import { PriceBookSearch } from '../pricebook'
 import { GripHandle, SortableList } from '../sortable'
 import { DocPreview, PreviewModal } from '../receiptpreview'
 import { parseTime, showTime, timeHint, addHours } from '../timeinput'
+import { LineAhead, useLineSuggestions } from '../lineahead'
+import { hexOf } from '../diarycolours'
 
 /* ------------------------------ invoice editor ------------------------------ */
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const plusDays = (iso, n) => { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() + n); return ymd(d) }
+const weekOf = (iso) => { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d) }
+const daysApart = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000)
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const dayName = (iso) => (iso ? WEEKDAY[new Date(`${iso}T00:00:00`).getDay()] : '')
+const stepKey = (st) => `${st.kind}|${String(st.name || '').trim().toLowerCase()}`
+const stepLabel = (st) => (st.kind === 'shop' || st.kind === 'prep' ? `${st.name} day` : st.name)
+const stepType = (st) => (st.kind === 'shop' || st.kind === 'prep' ? st.kind : 'custom')
+// Where a step sits until a day is picked: the last working day of its window, counted back from the job's first day
+// (the same rule the calendar uses). work = working weekdays, 0 = Monday.
+const suggestDay = (anchor, st, work) => {
+  if (!anchor) return ''
+  const hi = plusDays(anchor, -(Number(st.to) || 0))
+  const lo = plusDays(anchor, -(Number(st.from) || 0))
+  for (let d = hi; d >= lo; d = plusDays(d, -1)) if (work.includes((new Date(`${d}T00:00:00`).getDay() + 6) % 7)) return d
+  return hi
+}
+// "Birthday cake £45": a price typed on the end of the description goes into the price box.
+const PRICE_AT_END = /^(.*\S)\s+[£$€]\s?(\d+(?:\.\d{1,2})?)$/
+const withTypedPrice = (it) => {
+  const m = PRICE_AT_END.exec(String(it.description || ''))
+  return m && !(Number(it.unit_price) > 0) ? { ...it, description: m[1], unit_price: Number(m[2]) } : it
+}
+// Step days as saved on an invoice, or null when there are none (anything malformed counts as none).
+const stepsData = (v) => (v && typeof v === 'object' && Array.isArray(v.steps) ? v : null)
+// The job's first day. Its shop / prep days are counted back from it.
+const anchorOf = (f) => [f.service_date, ...(f.service_days || [])].filter(Boolean).sort()[0] || ''
+
 export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, bookingId = null, clientId = null, prefillItems = null, prefill = null, currency = 'GBP' }) {
   const { user } = useAuth()
   const blank = {
     number: '', status: 'draft', issue_date: todayISO(), due_date: '', paid_date: '',
     items: [], tax_rate: 0, discount: 0, deposit_type: '', deposit_value: 0, notes: '', service_date: '', service_type: '',
-    service_time: '', service_package: '', service_days: [],
+    service_time: '', service_package: '', service_days: [], service_steps: null,
   }
   const [form, setForm] = useState(blank)
   const [clients, setClients] = useState([])
@@ -31,8 +62,9 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
   // saves PATCH it (no accidental duplicates) and closing refreshes the parent list.
   const [savedId, setSavedId] = useState(null)
   const [savedMidEdit, setSavedMidEdit] = useState(false)
-  const [services, setServices] = useState([])   // how each service runs (Calendar → Your services): names, packages
+  const [services, setServices] = useState([])   // how each service runs (Calendar → Your services): names, steps, packages
   const [timeText, setTimeText] = useState('')    // the time on the day, as typed ("12", "4:30pm")
+  const [workDays, setWorkDays] = useState([0, 1, 2, 3, 4, 5])   // 0 = Monday (Calendar → Your services → working days)
 
   useEffect(() => {
     if (!open) return
@@ -40,9 +72,10 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
     setSavedMidEdit(false)
     api.get('/clients').then(setClients).catch(() => {})
     api.get('/jobs/setup').then((r) => setServices(r.services || [])).catch(() => {})
+    api.get('/diary/rules').then((r) => { if (Array.isArray(r?.work_days)) setWorkDays(r.work_days) }).catch(() => {})
     if (!bookingId) api.get('/bookings').then(setBookings).catch(() => {})
     setTimeText(showTime(initial?.service_time || prefill?.service_time || ''))
-    if (initial) setForm({ ...blank, ...initial, service_days: initial.service_days || [], items: (initial.items || []).map((it) => ({ ...it, id: it.id || uid() })) })
+    if (initial) setForm({ ...blank, ...initial, service_days: initial.service_days || [], service_steps: stepsData(initial.service_steps), items: (initial.items || []).map((it) => ({ ...it, id: it.id || uid() })) })
     else {
       // Seed a new invoice with the chef's saved defaults (notes + deposit) from Settings → Invoices,
       // plus any prefilled line items (e.g. "Build an invoice from this menu").
@@ -53,10 +86,24 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
         deposit_type: user?.invoice_deposit_percent ? 'percent' : '',
         deposit_value: user?.invoice_deposit_percent || 0,
       }
-      api.get('/finance/next-invoice-number')
-        .then(({ number }) => setForm({ ...seeded, number }))
-        .catch(() => setForm(seeded))
+      setForm(seeded)
+      api.get('/finance/next-invoice-number').then(({ number }) => setForm((f) => ({ ...f, number: f.number || number }))).catch(() => {})
     }
+  }, [open, initial]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The job's shop / prep days as they are on the calendar right now (picked there, by Mise or on this invoice before),
+  // so this invoice shows them and saving it never undoes them.
+  useEffect(() => {
+    const jobId = bookingId ?? initial?.booking_id
+    if (!open || !jobId || !(initial?.service_date || prefill?.service_date)) return
+    api.get(`/jobs/${jobId}`).then((j) => {
+      if (!j?.steps?.length) return
+      const steps = j.steps.map((st) => ({
+        kind: st.kind, name: st.name,
+        sessions: (st.sessions || []).map((s) => (s.auto ? { day: '', time: '' } : { day: s.day || '', time: s.time || '' })),
+      }))
+      setForm((f) => ({ ...f, service_steps: { anchor: (j.days || [])[0] || anchorOf(f), steps } }))
+    }).catch(() => {})
   }, [open, initial]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -72,25 +119,36 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
     fetchMenuItems(bookingId ?? form.booking_id ?? null).then(setMenuItems).catch(() => {})
   }, [open, form.booking_id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Start typing a line and it suggests what you've charged for before, your menus, packages and charges.
+  const charges = useMemo(() => user?.service_charges || [], [user])
+  const pool = useLineSuggestions({ open, menuItems, charges, services })
+
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
   const [moreDay, setMoreDay] = useState('')
   // The service decides the job's shop / prep steps; a package can cover several days and sets how long each runs.
   const svc = services.find((x) => x.name.toLowerCase() === (form.service_type || '').trim().toLowerCase())
   const svcPackage = (svc?.packages || []).find((p) => p.name === form.service_package)
   const multiDay = !!svcPackage && svcPackage.days > 1
-  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  const weekOf = (iso) => { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ymd(d) }
-  const plusDays = (iso, n) => { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() + n); return ymd(d) }
   const spread = (week, n) => (n === 3 ? [0, 2, 4] : n === 5 ? [0, 1, 2, 3, 4] : [...Array(Math.min(n, 7)).keys()]).map((i) => plusDays(week, i))
+  // Moving the service day (or a package's days) moves the shop / prep days you picked by the same number of days, so
+  // the gap you chose stays. Suggested days simply follow.
+  const update = (next) => {
+    const a = anchorOf(form), b = anchorOf(next)
+    if (next.service_steps?.steps && a && b && a !== b) {
+      const n = daysApart(a, b)
+      next = { ...next, service_steps: { anchor: b, steps: next.service_steps.steps.map((st) => ({ ...st, sessions: (st.sessions || []).map((s) => (s.day ? { ...s, day: plusDays(s.day, n) } : s)) })) } }
+    }
+    setForm(next)
+  }
   const pickPackage = (name) => {
     const p = (svc?.packages || []).find((x) => x.name === name)
     const days = p && p.days > 1 ? spread(weekOf(form.service_date || todayISO()), p.days) : []
-    setForm({ ...form, service_package: name, service_days: days, service_date: days[0] || form.service_date })
+    update({ ...form, service_package: name, service_days: days, service_date: days[0] || form.service_date })
   }
   const toggleServiceDay = (iso) => {
     const cur = form.service_days || []
     const days = (cur.includes(iso) ? cur.filter((d) => d !== iso) : [...cur, iso]).sort()
-    setForm({ ...form, service_days: days, service_date: days[0] || form.service_date })
+    update({ ...form, service_days: days, service_date: days[0] || form.service_date })
   }
   const parsedStart = parseTime(timeText)
   const items = form.items || []
@@ -98,6 +156,30 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
   const addItem = (line) => setForm({ ...form, items: [...items, line] })
   const dupItem = (i) => setForm({ ...form, items: [...items.slice(0, i + 1), { ...items[i], id: uid() }, ...items.slice(i + 1)] })
   const removeItem = (i) => setForm({ ...form, items: items.filter((_, idx) => idx !== i) })
+  // A suggestion fills the line: its wording and price (and, for a dish, which menu dish it is, so the booking's menu follows).
+  const pickSuggestion = (i, s) => setForm((f) => ({
+    ...f,
+    items: (f.items || []).map((it, idx) => {
+      if (idx !== i) return it
+      const { course, name, ...rest } = it // eslint-disable-line no-unused-vars
+      return { ...rest, description: s.label, unit_price: Number(s.price) > 0 ? Number(s.price) : it.unit_price, qty: Number(it.qty) > 0 ? it.qty : 1,
+        ...(s.course || s.name ? { course: s.course || '', name: s.name || '' } : {}) }
+    }),
+  }))
+  const commitLine = (i) => setForm((f) => ({ ...f, items: (f.items || []).map((it, idx) => (idx === i && !it.section ? withTypedPrice(it) : it)) }))
+  // Enter on a line: its price is read off the end ("£45"), then on to the next line (a new one after the last).
+  const nextLine = (i) => {
+    const id = uid()
+    let target = null
+    setForm((f) => {
+      const its = (f.items || []).map((it, idx) => (idx === i && !it.section ? withTypedPrice(it) : it))
+      const after = its.slice(i + 1).find((x) => !x.section)
+      if (after) { target = after.id; return { ...f, items: its } }
+      target = id
+      return { ...f, items: [...its, { id, description: '', qty: 1, unit_price: 0 }] }
+    })
+    setTimeout(() => { if (target) document.querySelector(`[data-line-desc="${target}"]`)?.focus() }, 40)
+  }
   const [uploadingReceipt, setUploadingReceipt] = useState(false)
   // Grocery reimbursement (personal chef services): upload the shop receipt and it becomes a line
   // the client can open from the invoice. The chef types the amount; the receipt link rides on the line.
@@ -131,19 +213,47 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
   // Several dates on one invoice without a package (one payment for two visits): the first day + the extra days.
   const extraDays = multiDay ? [] : [...new Set((form.service_days || []).filter((d) => d && d !== form.service_date))].sort()
   const allDays = [...new Set([form.service_date, ...extraDays].filter(Boolean))].sort()
-  const buildPayload = () => ({
-    ...form, tax_rate: Number(form.tax_rate) || 0, discount: Number(form.discount) || 0,
-    service_time: parseTime(timeText) || '',
-    service_date: multiDay ? form.service_date : (allDays[0] || ''),
-    service_days: multiDay ? [...(form.service_days || [])].sort() : (allDays.length > 1 ? allDays : []),
-    service_package: svcPackage ? svcPackage.name : '',
-    deposit_type: form.deposit_type || '', deposit_value: Number(form.deposit_value) || 0,
-    client_id: form.client_id ? Number(form.client_id) : null,
-    booking_id: bookingId ?? (form.booking_id ? Number(form.booking_id) : null),
-    items: items.map((it) => (it.section
-      ? { id: it.id, description: it.description, section: true }             // a break/heading — no qty/price
-      : { ...it, qty: Number(it.qty) || 0, unit_price: Number(it.unit_price) || 0 })),
+
+  // The service's own steps (shop, prep, anything you added, e.g. Cook), each on the day picked here or its suggested day.
+  const anchor = anchorOf(form)
+  const svcSteps = (svc?.steps || []).filter((st) => st.on)
+  const sessionsOf = (st) => {
+    const p = (form.service_steps?.steps || []).find((x) => stepKey(x) === stepKey(st))
+    return p?.sessions?.length ? p.sessions : [{ day: '', time: '' }]
+  }
+  const setSessions = (st, fn) => setForm((f) => {
+    const cur = f.service_steps?.steps || []
+    const have = cur.find((x) => stepKey(x) === stepKey(st))
+    const sessions = fn(have?.sessions?.length ? have.sessions : [{ day: '', time: '' }])
+    const steps = have ? cur.map((x) => (x === have ? { ...x, sessions } : x)) : [...cur, { kind: st.kind, name: st.name, sessions }]
+    return { ...f, service_steps: { anchor: anchorOf(f), steps } }
   })
+  const setStepDay = (st, ii, day) => setSessions(st, (ss) => ss.map((s, k) => (k === ii ? { ...s, day } : s)))
+  const addStepDay = (st) => setSessions(st, (ss) => [...ss, { day: '', time: '' }])
+  const removeStepDay = (st, ii) => setSessions(st, (ss) => (ss.length > 1 ? ss.filter((_, k) => k !== ii) : [{ day: '', time: '' }]))
+
+  const buildPayload = () => {
+    const serviceDate = multiDay ? form.service_date : (allDays[0] || '')
+    const serviceDays = multiDay ? [...(form.service_days || [])].sort() : (allDays.length > 1 ? allDays : [])
+    return {
+      ...form, tax_rate: Number(form.tax_rate) || 0, discount: Number(form.discount) || 0,
+      service_time: parseTime(timeText) || '',
+      service_date: serviceDate,
+      service_days: serviceDays,
+      service_package: svcPackage ? svcPackage.name : '',
+      // Only sent once days have been picked here or read from the calendar: an invoice that never had any keeps its job as it is.
+      service_steps: stepsData(form.service_steps)
+        ? { anchor: [serviceDate, ...serviceDays].filter(Boolean).sort()[0] || '', steps: form.service_steps.steps }
+        : (initial?.service_steps ?? null),
+      deposit_type: form.deposit_type || '', deposit_value: Number(form.deposit_value) || 0,
+      client_id: form.client_id ? Number(form.client_id) : null,
+      booking_id: bookingId ?? (form.booking_id ? Number(form.booking_id) : null),
+      // A completely blank line (no wording, no price, nothing attached) is left off: Enter makes a fresh line ready to type.
+      items: items.filter((it) => it.section || String(it.description || '').trim() || Number(it.unit_price) || it.receipt_url).map((it) => (it.section
+        ? { id: it.id, description: it.description, section: true }             // a break/heading — no qty/price
+        : ((t) => ({ ...t, qty: Number(t.qty) || 0, unit_price: Number(t.unit_price) || 0 }))(withTypedPrice(it)))),
+    }
+  }
   // When an invoice tied to a booking is saved, pull its menu items into that booking's Menu
   // tab so the menu isn't entered twice. Non-destructive: only adds dishes not already there,
   // matched by course+name; skips section breaks and charges/custom lines (a line counts as a
@@ -175,7 +285,8 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
   const persist = () => (savedId ? api.patch(`/invoices/${savedId}`, buildPayload()) : api.post('/invoices', buildPayload()))
     .then(async (inv) => {
       setSavedId(inv.id); setSavedMidEdit(true)
-      // Invoice-first: a client + a service date puts this work in the Diary (a linked booking is created or kept in step).
+      // Invoice-first: a client + a service date puts this work in the Diary (a linked booking is created or kept in step),
+      // with the shop / prep days picked above.
       if (inv.service_date && inv.client_id) {
         try { const r = await api.post(`/invoices/${inv.id}/sync-booking`); if (r?.booking_id) { inv = { ...inv, booking_id: r.booking_id }; setForm((f) => ({ ...f, booking_id: r.booking_id })) } } catch { /* best-effort */ }
       }
@@ -230,7 +341,7 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
   return (
     <>
     <Modal open={open} onClose={close} title={savedId ? `Edit ${form.number || 'invoice'}` : 'New invoice'} wide>
-      <form onSubmit={save} className="space-y-4">
+      <form onSubmit={save} className="space-y-5">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Field label="Number"><Input value={form.number} onChange={set('number')} /></Field>
           <Field label="Status">
@@ -240,27 +351,18 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
           </Field>
           <Field label="Issued"><Input type="date" value={form.issue_date} onChange={set('issue_date')} /></Field>
           <Field label="Due"><Input type="date" value={form.due_date} onChange={set('due_date')} /></Field>
+          {form.status === 'paid' && <Field label="Paid on"><Input type="date" value={form.paid_date || ''} onChange={set('paid_date')} /></Field>}
         </div>
-        <div className="grid grid-cols-2 gap-3">
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-invoice-who>
           <Field label="Client">
             <Select value={form.client_id || ''} onChange={set('client_id')}>
               <option value="">— None —</option>
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </Field>
-          {!bookingId && (
-            <Field label="Booking (optional)" hint="Menu items on this invoice sync to the booking’s Menu tab.">
-              <Select value={form.booking_id || ''} onChange={set('booking_id')}>
-                <option value="">— None —</option>
-                {bookings.map((b) => <option key={b.id} value={b.id}>{b.title || `Booking #${b.id}`}</option>)}
-              </Select>
-            </Field>
-          )}
-          <Field label={multiDay ? 'First day' : 'Service day'} hint={form.service_date ? 'Puts this job on your calendar, with its shop and prep.' : 'The day you are cooking or delivering. Add it to put this job on your calendar.'}>
-            <Input type="date" value={form.service_date || ''} onChange={(e) => setForm({ ...form, service_date: e.target.value, service_days: multiDay && e.target.value ? spread(weekOf(e.target.value), svcPackage.days) : extraDays })} data-service-date className={!form.service_date && form.client_id ? 'ring-1 ring-amber-400/60' : ''} />
-          </Field>
-          <Field label="Service" hint="Sets the shop and prep steps on your calendar.">
-            <ComboInput value={form.service_type || ''} onChange={(e) => setForm({ ...form, service_type: e.target.value, service_package: '', service_days: form.service_package ? [] : extraDays })} options={[...new Set([...services.map((x) => x.name), ...(user?.services || [])])]} data-service-type />
+          <Field label="Service" hint="Sets the shop, prep and other days below.">
+            <ComboInput value={form.service_type || ''} onChange={(e) => update({ ...form, service_type: e.target.value, service_package: '', service_days: form.service_package ? [] : extraDays })} options={[...new Set([...services.map((x) => x.name), ...(user?.services || [])])]} data-service-type />
           </Field>
           {svc?.packages?.length ? (
             <Field label="Package" hint={svcPackage ? `${svcPackage.days} day${svcPackage.days > 1 ? 's' : ''} · ${svcPackage.hours} hours a day` : 'Optional'}>
@@ -270,48 +372,101 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
               </Select>
             </Field>
           ) : null}
-          <Field label="Time on the day (optional)" hint={parsedStart && svcPackage ? `Shows as ${showTime(parsedStart)} to ${showTime(addHours(parsedStart, svcPackage.hours))}.` : timeHint(timeText, 'Type it how you like, e.g. 12 or 4:30pm. You can add it later.')}>
-            <Input value={timeText} onChange={(e) => setTimeText(e.target.value)} placeholder="e.g. 12 or 4:30pm" data-service-time className={parsedStart === null ? 'ring-1 ring-amber-400/60' : ''} />
-          </Field>
-          {multiDay ? (
-            <div className="col-span-2" data-service-days>
-              <p className="label">Which days <span className="normal-case tracking-normal text-fg/45">({(form.service_days || []).length} of {svcPackage.days} for {svcPackage.name})</span></p>
-              <div className="flex flex-wrap gap-1.5">
-                {Array.from({ length: 7 }, (_, i) => plusDays(weekOf(form.service_date || todayISO()), i)).map((iso) => {
-                  const on = (form.service_days || []).includes(iso)
-                  return <button key={iso} type="button" onClick={() => toggleServiceDay(iso)} aria-pressed={on} data-service-day={iso}
-                    className={cls('rounded-full border px-3 py-1 text-xs', on ? 'border-copper bg-copper text-ink' : 'border-line text-fg/65 hover:border-copper/60')}>{fmtDate(iso)}</button>
+          {!bookingId && (
+            <Field label="Booking (optional)" hint="Menu items on this invoice sync to the booking’s Menu tab.">
+              <Select value={form.booking_id || ''} onChange={set('booking_id')}>
+                <option value="">— None —</option>
+                {bookings.map((b) => <option key={b.id} value={b.id}>{b.title || `Booking #${b.id}`}</option>)}
+              </Select>
+            </Field>
+          )}
+        </div>
+
+        <section className="rounded-xl border border-line p-3 sm:p-4" data-job-days>
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h3 className="font-display text-[15px] font-semibold">Days for this job</h3>
+            <p className="text-xs text-fg/50">They go straight into your Diary and onto your phone.</p>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label={multiDay ? 'First day' : svc?.day_label ? `Service day · ${svc.day_label}` : 'Service day'} hint={form.service_date ? 'Puts this job on your calendar, with the days below.' : 'The day you are cooking or delivering. Add it to put this job on your calendar.'}>
+              <Input type="date" value={form.service_date || ''} onChange={(e) => update({ ...form, service_date: e.target.value, service_days: multiDay && e.target.value ? spread(weekOf(e.target.value), svcPackage.days) : extraDays })} data-service-date className={!form.service_date && form.client_id ? 'ring-1 ring-amber-400/60' : ''} />
+            </Field>
+            <Field label="Time on the day (optional)" hint={parsedStart && svcPackage ? `Shows as ${showTime(parsedStart)} to ${showTime(addHours(parsedStart, svcPackage.hours))}.` : timeHint(timeText, 'Type it how you like, e.g. 12 or 4:30pm. You can add it later.')}>
+              <Input value={timeText} onChange={(e) => setTimeText(e.target.value)} placeholder="e.g. 12 or 4:30pm" data-service-time className={parsedStart === null ? 'ring-1 ring-amber-400/60' : ''} />
+            </Field>
+            {multiDay ? (
+              <div className="sm:col-span-2" data-service-days>
+                <p className="label">Which days <span className="normal-case tracking-normal text-fg/45">({(form.service_days || []).length} of {svcPackage.days} for {svcPackage.name})</span></p>
+                <div className="flex flex-wrap gap-1.5">
+                  {Array.from({ length: 7 }, (_, i) => plusDays(weekOf(form.service_date || todayISO()), i)).map((iso) => {
+                    const on = (form.service_days || []).includes(iso)
+                    return <button key={iso} type="button" onClick={() => toggleServiceDay(iso)} aria-pressed={on} data-service-day={iso}
+                      className={cls('rounded-full border px-3 py-1 text-xs', on ? 'border-copper bg-copper text-ink' : 'border-line text-fg/65 hover:border-copper/60')}>{fmtDate(iso)}</button>
+                  })}
+                </div>
+              </div>
+            ) : null}
+            {!multiDay && form.service_date ? (
+              <div className="sm:col-span-2" data-more-days>
+                <p className="label">More days on this invoice <span className="normal-case tracking-normal text-fg/45">(optional: when one payment covers several dates)</span></p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {extraDays.map((iso) => (
+                    <span key={iso} className="inline-flex items-center gap-1.5 rounded-full border border-copper/60 px-3 py-1 text-xs" data-extra-day={iso}>
+                      {fmtDate(iso)}
+                      <button type="button" aria-label={`Remove ${fmtDate(iso)}`} className="text-fg/50 hover:text-fg" onClick={() => update({ ...form, service_days: extraDays.filter((d) => d !== iso) })}>×</button>
+                    </span>
+                  ))}
+                  <Input type="date" className="!w-40" value={moreDay} onChange={(e) => setMoreDay(e.target.value)} aria-label="Another day" data-more-day />
+                  <Button type="button" size="sm" variant="secondary" disabled={!moreDay || moreDay === form.service_date || extraDays.includes(moreDay)}
+                    onClick={() => { update({ ...form, service_days: [...extraDays, moreDay] }); setMoreDay('') }} data-add-day>Add this day</Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {anchor && svcSteps.length ? (
+            <div className="mt-4 border-t border-line pt-3" data-step-days>
+              <p className="label">Before the day</p>
+              <div className="divide-y divide-line/60">
+                {svcSteps.map((st) => {
+                  const sessions = sessionsOf(st)
+                  return sessions.map((s, ii) => {
+                    const day = s.day || suggestDay(anchor, st, workDays)
+                    return (
+                      <div key={`${stepKey(st)}-${ii}`} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2" data-step-day={st.kind} data-step-name={st.name}>
+                        <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: hexOf(stepType(st)) }} aria-hidden="true" />
+                        <span className="w-[4.75rem] text-sm font-medium leading-tight sm:w-32">{stepLabel(st)}{sessions.length > 1 ? ` ${ii + 1}` : ''}</span>
+                        <Input type="date" value={day} onChange={(e) => setStepDay(st, ii, e.target.value)} className="!w-36 sm:!w-40" aria-label={stepLabel(st)} data-step-date />
+                        <span className="w-8 text-xs text-fg/55">{dayName(day)}</span>
+                        {!s.day
+                          ? <span className="rounded-full border border-dashed border-fg/30 px-2 py-0.5 text-[11px] text-fg/55" data-step-suggested>suggested</span>
+                          : <button type="button" className="text-xs font-medium text-copper hover:underline" onClick={() => setStepDay(st, ii, '')} data-step-reset>Use the suggested day</button>}
+                        {sessions.length > 1 ? <button type="button" className="ml-auto px-1 text-fg/45 hover:text-red-500" aria-label={`Remove this ${stepLabel(st).toLowerCase()}`} onClick={() => removeStepDay(st, ii)} data-step-remove>×</button> : null}
+                      </div>
+                    )
+                  })
                 })}
               </div>
-            </div>
-          ) : null}
-          {!multiDay && form.service_date ? (
-            <div className="col-span-2" data-more-days>
-              <p className="label">More days on this invoice <span className="normal-case tracking-normal text-fg/45">(optional: when one payment covers several dates)</span></p>
-              <div className="flex flex-wrap items-center gap-1.5">
-                {extraDays.map((iso) => (
-                  <span key={iso} className="inline-flex items-center gap-1.5 rounded-full border border-copper/60 px-3 py-1 text-xs" data-extra-day={iso}>
-                    {fmtDate(iso)}
-                    <button type="button" aria-label={`Remove ${fmtDate(iso)}`} className="text-fg/50 hover:text-fg" onClick={() => setForm({ ...form, service_days: extraDays.filter((d) => d !== iso) })}>×</button>
-                  </span>
+              <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+                {svcSteps.map((st) => (
+                  <button key={stepKey(st)} type="button" className="text-xs font-medium text-copper hover:underline" onClick={() => addStepDay(st)} data-step-add={st.kind}>+ Another {stepLabel(st).toLowerCase()}</button>
                 ))}
-                <Input type="date" className="!w-40" value={moreDay} onChange={(e) => setMoreDay(e.target.value)} aria-label="Another day" data-more-day />
-                <Button type="button" size="sm" variant="secondary" disabled={!moreDay || moreDay === form.service_date || extraDays.includes(moreDay)}
-                  onClick={() => { setForm({ ...form, service_days: [...extraDays, moreDay] }); setMoreDay('') }} data-add-day>Add this day</Button>
               </div>
+              <p className="mt-2 text-xs text-fg/50">Pick any day that suits this job. A suggested day comes from Calendar → Your services and moves with the service day.</p>
             </div>
+          ) : anchor && svc && !svcSteps.length ? (
+            <p className="mt-3 text-xs text-fg/55">No shop or prep for {svc.name}. Switch them on under Calendar → Your services.</p>
           ) : null}
-          {form.status === 'paid' && <Field label="Paid on"><Input type="date" value={form.paid_date || ''} onChange={set('paid_date')} /></Field>}
-        </div>
+        </section>
 
         <div>
           <p className="label">Line items</p>
-          <p className="mb-1.5 text-xs text-fg/45">Drag the ⠿ handle to reorder lines up or down.</p>
-          <SortableList items={items} onReorder={(next) => setForm({ ...form, items: next })} className="space-y-1.5">
+          <p className="mb-1.5 text-xs text-fg/45">Start typing and pick a suggestion, or type a price on the end (e.g. Birthday cake £45). Enter goes to the next line. Drag the ⠿ handle to reorder.</p>
+          <SortableList items={items} onReorder={(next) => setForm({ ...form, items: next })} className="space-y-2.5 sm:space-y-1.5">
             {(it, sort) => {
               const i = items.indexOf(it)
               return (
-                <li key={it.id} {...sort.row} className={cls('flex items-center gap-1', sort.active && 'cursor-grabbing')}>
+                <li key={it.id} {...sort.row} className={cls('flex items-start gap-1', sort.active && 'cursor-grabbing')}>
                   <GripHandle handle={sort.grip} />
                   {it.section ? (
                     <div className="grid flex-1 grid-cols-12 items-center gap-1.5 rounded-lg bg-parchment/40 px-1 py-0.5">
@@ -322,12 +477,14 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
                     </div>
                   ) : (
                     <div className="grid flex-1 grid-cols-12 gap-1.5">
-                      <div className="col-span-5 flex items-center gap-1">
-                        <Input className="min-w-0 flex-1" placeholder="Description" value={it.description} onChange={(e) => setItem(i, 'description', e.target.value)} />
+                      <div className="relative col-span-12 flex items-center gap-1 sm:col-span-5">
+                        <LineAhead className="min-w-0 flex-1" value={it.description} pool={pool} currency={currency}
+                          onChange={(v) => setItem(i, 'description', v)} onPick={(s) => pickSuggestion(i, s)}
+                          onEnter={() => nextLine(i)} onBlur={() => commitLine(i)} data-line-desc={it.id} />
                         {it.receipt_url && <a href={it.receipt_url} target="_blank" rel="noreferrer" className="shrink-0 text-xs text-copper underline" title="Open the attached receipt" data-line-receipt>receipt</a>}
                       </div>
-                      <Input className="col-span-2" type="number" step="any" placeholder="Qty" value={it.qty} onChange={(e) => setItem(i, 'qty', e.target.value)} />
-                      <Input className="col-span-3" type="number" step="0.01" placeholder="Unit price" value={it.unit_price} onChange={(e) => setItem(i, 'unit_price', e.target.value)} />
+                      <Input className="col-span-4 sm:col-span-2" type="number" step="any" placeholder="Qty" aria-label="Quantity" value={it.qty} onChange={(e) => setItem(i, 'qty', e.target.value)} />
+                      <Input className="col-span-6 sm:col-span-3" type="number" step="0.01" placeholder="Unit price" aria-label="Unit price" value={it.unit_price} onChange={(e) => setItem(i, 'unit_price', e.target.value)} />
                       <IconButton icon="copy" label="Duplicate line" className="col-span-1 justify-self-center self-center" onClick={() => dupItem(i)} />
                       <IconButton icon="trash" label="Remove line" className="col-span-1 justify-self-center self-center" onClick={() => removeItem(i)} />
                     </div>
@@ -337,7 +494,7 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
             }}
           </SortableList>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => addItem({ id: uid(), description: '', qty: 1, unit_price: 0 })}>Add line</Button>
+            <Button type="button" size="sm" variant="secondary" icon="plus" onClick={() => addItem({ id: uid(), description: '', qty: 1, unit_price: 0 })} data-add-line>Add line</Button>
             <Button type="button" size="sm" variant="ghost" icon="menu" onClick={() => addItem({ id: uid(), description: '', section: true })}>Add break</Button>
             <MenuItemsMenu items={menuItems} currency={currency} className="w-auto" onAdd={addItem} />
             <ChargesMenu saved={user?.service_charges || []} className="w-auto" onAdd={addItem} />
@@ -366,7 +523,7 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
           <Field label="Discount"><Input type="number" step="0.01" value={form.discount} onChange={set('discount')} /></Field>
           <div className="self-end rounded-lg bg-ink px-4 py-2 text-right text-cream">
             <p className="text-[10px] uppercase tracking-wider text-cream/50">Total</p>
-            <p className="font-display text-lg font-semibold">{fmtMoney(total, currency)}</p>
+            <p className="font-display text-lg font-semibold" data-invoice-total>{fmtMoney(total, currency)}</p>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-3">

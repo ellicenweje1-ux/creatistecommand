@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import { useAuth } from './auth'
 import { cls, fmtMoney } from './format'
-import { Input } from './ui'
+import { ClearButton, Input } from './ui'
 
 /* Shared "pull it in from your price book" search — one engine for shopping lists,
    expenses, online orders and inventory. Type → live results (cheapest first);
@@ -28,7 +28,8 @@ export function PriceBookSearch({ onPick, currency = 'GBP', placeholder = 'Searc
   if (gated) return null
   return (
     <div className="relative">
-      <Input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder={placeholder} />
+      <Input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder={placeholder} className="pr-10" />
+      {q ? <ClearButton onClear={() => { setQ(''); setResults([]) }} /> : null}
       {results.length > 0 && (
         <div className="absolute z-30 mt-1 max-h-56 w-full overflow-auto rounded-lg border border-line bg-card shadow-pop">
           {results.map((r, idx) => (

@@ -395,6 +395,11 @@ class Invoice(OwnedMixin, Base):
     service_days: Mapped[list] = mapped_column(JSON, default=list)        # every day a multi-day package covers (first = service_date)
     # "No date needed" (a product, a past job, a top-up): keeps this invoice off the Paid & booked "no date yet" list.
     no_date: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The shop / prep / other days picked on this invoice for its job:
+    #   {"anchor": the service day they were picked for, "steps": [{kind, name, sessions: [{day, time}]}]}
+    # A blank day means "the suggested day" from the service's settings. NULL (every invoice saved before this existed)
+    # means the invoice has no say: the job keeps whatever its calendar plan already has. See routers/jobs.py apply_invoice.
+    service_steps: Mapped[dict] = mapped_column(JSON, nullable=True, default=None)
 
 
 class Expense(OwnedMixin, Base):

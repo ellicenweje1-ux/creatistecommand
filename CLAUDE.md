@@ -127,10 +127,107 @@ All built + verified this wave (branch `claude/optimistic-meitner-yqvl2l`) — *
     (house pattern). See the wave notes below for the env vars + the iOS "add to Home Screen" caveat.
 
 ### Fourth batch (2026-11-30) — THE REDESIGN BRIEF (supersedes piecemeal fixes)
-26. 🛠️ **Rebuild Command as a modular, site-linked platform** — prototype delivered for her approval, build NOT started.
-    See the 2026-11-30 session below. **Do not add features to the current UI before she answers on the prototype.**
+26. 🛠️ **Rebuild Command as a modular, site-linked platform** — prototype delivered; the full rebuild is NOT started.
+    See the 2026-11-30 session below. Her reply (2 Dec) asked for specific changes to the CURRENT UI instead (items
+    27–31), so those were built; the wider rebuild still waits for her.
 
-## Latest session (2026-11-30 — THE REDESIGN BRIEF: modular, site-linked Command; clickable prototype for approval)
+### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
+All built + verified on branch `claude/creative-platform-scan-03hsi4` (**merge to `main` to deploy**; see the 2 Dec session).
+27. ✅ **Per-invoice shop / prep / cook days** ("my cook days, shop days etc always change"): defaults from Your services, any day per invoice, straight into the Diary + phone.
+28. ✅ **Type-ahead on invoice lines** (past lines with last price, menus incl. sizes, packages, charges; "s"/"l" = small/large size; "£45" typed on the end).
+29. ✅ **Diary colour code** (paid / not paid yet / pre-orders / shop / prep / cook & other / date requests / to-dos / blocked).
+30. ✅ **Colours mirrored on iPhone**: one coloured calendar per colour + a one-tap iPhone profile that adds them all.
+31. ✅ **× on every search box** (clears in one tap; Escape too). Existing invoices proven untouched (drill below).
+
+## Latest session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
+- **Her words:** "My cook days shop days etc always change. I like how my existing invoices features are set up please keep all
+  those features. I don't mind if the layout changes… Also I want the start typing auto populate recommendations… The only changes
+  will be adding the days of prep, shop etc based on what I select for that persons service. So there will be a default based on my
+  settings. But per invoice I will select service day, prep day shop day etc. then those dates will then populate automatically into
+  my diaries. I need a diary colour code system. And is there a way for this colour code to be mirrored into my iPhone diary. For any
+  page overall, when I type to search something I need an x button at the end of field to clear all in one go. Do not lose any of my
+  existing invoices!!"
+- **Per-invoice days (data):** new additive **`invoices.service_steps` JSON** (model + the ONE `invoices` key in `ensure_columns`):
+  `{"anchor": first service day they were picked for, "steps": [{kind, name, sessions: [{day, time}]}]}`; a blank day = the suggested
+  day. **NULL on every existing invoice = the invoice has no say** (its job keeps whatever its plan has), so nothing old changes.
+  `jobs.apply_invoice` → `invoice_steps(inv, first_day)` (if the service day moved since they were picked — Mise, a calendar move, a
+  tidy-up — the picked days move by the same number of days and the invoice is rewritten with the new anchor) → `apply_steps()` (match by
+  kind + name, case-insensitive; blank → suggested; steps it doesn't mention keep theirs; an unchanged day + time keeps its reminder
+  `sent` mark). **`write_back(db, owner, bk)`** puts calendar-side changes (`plan_session`, `add_session`, `remove_session`, `update_job`)
+  back onto every invoice linked to that job with a service date, so re-saving the invoice never undoes the calendar.
+- **Windows are only suggestions now:** `plan_session` accepts ANY date (within a year of the job); the assistant's `t_plan_step` lost
+  its window check; the job modal's planner keeps the window chips (days off now selectable, marked) plus "Or any other day" (date
+  input, `[data-plan-any-day]`). **`ensure_plan` behaviour change:** when a job's first day moves, days the chef picked herself move
+  WITH it by the same delta (`shifted` count, returned by `PATCH /jobs/{id}`) instead of being cleared back to suggested when they fell
+  outside the window; `cleared` is kept in the return for old callers and is always 0. Suggested days still recompute.
+- **Invoice editor (`Finance.jsx InvoiceEditorModal`, rewritten, every feature kept — verified button by button):** order is now
+  Number/Status/Issued/Due(/Paid on) → `[data-invoice-who]` Client · Service · Package · Booking → **`[data-job-days]` "Days for this
+  job"** (service day labelled with the service's day label, e.g. "Service day · Cook & deliver", time on the day, package day chips or
+  "More days on this invoice", then **"Before the day": one row per ON step of the service (`[data-step-day=kind]`, date input
+  `[data-step-date]`, weekday, "suggested" chip or "Use the suggested day", "+ Another shop day", × for extra runs)** → line items →
+  totals → payment terms → notes → buttons. Suggested days are computed client-side with the same rule as `suggest_day` (needs
+  `/diary/rules` work_days). Changing the service day / package days / service shifts picked days by the same delta (`update()`), and
+  an existing invoice (or a new invoice made from a job) loads the job's current days from `/jobs/{booking_id}`. `service_steps` is only
+  sent once days exist (picked or loaded); malformed saved data counts as none (`stepsData`). The first effect now sets the seeded form
+  synchronously (the next number arrives after), fixing a flash of the previous invoice. **Completely blank lines are left off on save**
+  (Enter makes a fresh line ready to type).
+- **Type-ahead (`frontend/src/lineahead.jsx`):** `LineAhead` replaces the line description input (`[data-line-desc=<id>]`, dropdown
+  `[data-line-suggestions]`, rows `[data-suggestion=source]`). Pool (`useLineSuggestions`): booking menu + saved menus (sized dishes as
+  one entry per size; `menulines.jsx dishEntries` now adds `sizeIdx`/`sizeCount`), **past invoice lines** (newest price, use count;
+  sections, deposits, receipts and £0 lines skipped), packages with a price ("The Full Table (The Home Edit)"), saved charges. Dedupe by
+  normalised wording, first source wins. Matching: every typed word must appear; starts-with > word-start > contains; then booking >
+  past > menu > package > charge. **"s …" / "l …"** = first / last size (or labels with 32oz/small vs 58oz/large; wrong sizes hidden).
+  Arrow keys + Enter pick; **Enter with no suggestion → price typed on the end ("Birthday cake £45") moves into the price box, then the
+  next line (a new one after the last) gets the cursor**; Escape closes the list without closing the modal. On phones each line is two
+  rows (description full width, then qty · price · copy · delete).
+- **Diary colour code (`frontend/src/diarycolours.js`, the one source on the frontend):** paid `#BFA987` (brand gold) · not paid yet
+  `#F4511E` · pre-orders `#8E24AA` · shop `#43A047` · prep `#1E88E5` · cook & other steps `#00897B` · date requests `#D81B60` ·
+  to-dos `#8E8E93` · blocked / other calendar grey (dashed). Styles are inline (tint `hex2E` + solid left bar + theme text), dashed for
+  suggested days / holds / blocks; verified legible on dark and light. Calendar month chips + week/day cards carry `data-type`;
+  `ColourKey` (`[data-colour-key]`) lists the main four + whatever is on screen; JobModal dots and Today's list use the same colours.
+  **Backend:** `jobs.pay_states()` = paid once every non-void invoice on the job is paid; no invoice → paid only if `no_invoice` or a
+  Pre-order day. Day entries (calendar_days) gain `pay` + `preorder`; `job_detail` gains `pay`.
+- **iPhone colours (`routers/calendar_feed.py`):** an iPhone colours whole calendars, never single events, so: `FEEDS` (keep the hexes
+  in step with `diarycolours.js`) → **`GET /api/calendar/<token>/<type>.ics`** for paid · unpaid · preorder · shop · prep · custom · held ·
+  todo (appointments go with to-dos), each with `X-WR-CALNAME:Command · <label>`, **`X-APPLE-CALENDAR-COLOR`**, a 1-hour refresh hint, and
+  its own UIDs (`…-<type>@creatistecommand`, still ignored by calsync). **`GET /api/calendar/<token>/iphone.mobileconfig`** = an Apple
+  configuration profile of 8 `com.apple.subscribedcalendar.account` payloads (stable uuid5 ids so re-installing replaces; https taken from
+  X-Forwarded-Proto/Host). `build_events()` now feeds both; **the original `/api/calendar/<token>.ics` output is byte-for-byte identical**
+  (drilled). UI: `ColourFeedsCard` (`[data-colour-feeds]`) at the top of Calendar → Phone & notifications: swatches, "Add them all to my
+  iPhone" (`[data-feed-profile]`, Safari → Allow → Settings → Profile Downloaded → Install), "pick the colour shown if one differs", "delete
+  the old single Command calendar or everything shows twice", and per-colour Copy links for Google/Mac/Outlook. ⚠️ Not testable here: a
+  real iPhone install of the profile and whether iOS honours X-APPLE-CALENDAR-COLOR on subscribe (macOS does; the card says how to set it
+  if not). The all-in-one card (`CalendarFeedCard`) is unchanged below it.
+- **Search ×:** `ui.jsx ClearButton` + `SearchInput` (× when there is text, keeps focus; Escape clears) and `pricebook.jsx
+  PriceBookSearch`. Covers Clients, Finance invoices, Inventory, Recipes, Suppliers, Admin, Ideas, Menus, Paid & booked, and every
+  price-book search (Shopping, Orders, Inventory, expenses).
+- **FAQ (rule #3):** Support — Calendar answer (colours, any day, days on the invoice), Your services (window = suggestion), iPhone answer
+  (colour calendars), invoice-first answer (Days for this job), the old "Settings → App & integrations" phone answer corrected, new: "Can I
+  set the shop, prep and cook days on the invoice?", "What do the colours on my calendar mean?", "Does the invoice suggest items as I
+  type?", "How do I clear a search box?". Public `/faq` invoice answer. Diary example card + Your services intro reworded.
+- **Verified:** **invoice-safety drill** (`scratchpad/drill_make.py` run on an `origin/main` worktree builds 8 real-shaped invoices: draft
+  with sections/sized/deposit-credit lines + discount + deposit %, a 3-day package with time, a paid event with a calendar-planned shop,
+  no-date, uploaded PDF, void, two dates, shared + receipted, a duplicate; then `drill_check.py` boots the NEW code on a copy) **19/19**:
+  column added, every original field of every invoice identical in the DB and the API, finance summary, calendar entries, to-plan, every
+  job plan and job detail unchanged, the original phone feed byte-identical, re-syncing an old invoice changes nothing. **New behaviour**
+  `scratchpad/test_days.py` **56/56** (picked days land outside the window, suggested + custom Cook, anchor shift, no double shift,
+  calendar → invoice write-back, re-save doesn't undo, calendar move shifts both picked days + keeps time + invoice follows, extra run both
+  ways, junk ignored, reminder mark kept, pay states, 8 colour feeds add up to the all-in-one, 404s, profile parses with 8 https
+  payloads + stable ids + every link works, Mise any day). **Browser** `scratchpad/e2e.js` **57/57** desktop 1280 + phone 390 (days
+  section, suggested/picked/shift/extra runs, type-ahead incl. "s jerk", Enter flow, typed price, tap pick, total, every old control
+  present, save with 3 lines + shop day, calendar chip green on the picked day, unpaid/paid colours, any-day planner writes back to the
+  invoice and the re-opened invoice shows it, week + Today colours, phone tab, search × on three pages, phone layout/no sideways scroll,
+  zero page errors). Light theme checked by screenshot.
+- **Harness notes:** a fresh DB gives the admin its `calendar_token` only on the SECOND boot (enter `TestClient(app)` twice); field
+  labels are CSS-uppercased (compare `.toLowerCase()`); a job modal opened from a step already has that step's planner open (its
+  `[data-plan-open]` button is hidden, so `.first()` hits the next step).
+- **For Ellice:** download a backup first (Admin → Overview → Database backup) — belt and braces, the drill shows nothing is touched.
+  Then merge. Set her usual days once under Calendar → Your services (e.g. Batchfully: shop the day before, prep on the day) so the
+  suggestions start right; each invoice can still change them. iPhone: Calendar → Phone & notifications → "Add them all to my iPhone"
+  in Safari, then delete the old single Command calendar.
+- **No version bump** (standing rule).
+
+## Previous session (2026-11-30 — THE REDESIGN BRIEF: modular, site-linked Command; clickable prototype for approval)
 - **Her words (summarised closely):** Command should let *anyone with a website* link their site's features to the
   back end first, then tailor Command from a **full list of customisable modules** that suit the business. "It suits
   specifics I needed help with on the spot. It's no longer generic. Very over complicated and still not streamlined.

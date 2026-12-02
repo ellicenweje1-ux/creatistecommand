@@ -88,7 +88,7 @@ def ensure_columns():
             "deposit_type": "VARCHAR(10) DEFAULT ''", "deposit_value": "FLOAT DEFAULT 0",
             "service_date": "VARCHAR(10) DEFAULT ''", "service_type": "VARCHAR(80) DEFAULT ''",
             "service_time": "VARCHAR(5) DEFAULT ''", "service_package": "VARCHAR(80) DEFAULT ''", "service_days": "JSON",
-            "no_date": "BOOLEAN DEFAULT 0",
+            "no_date": "BOOLEAN DEFAULT 0", "service_steps": "JSON",
         },
     }
     inspector = sa.inspect(engine)

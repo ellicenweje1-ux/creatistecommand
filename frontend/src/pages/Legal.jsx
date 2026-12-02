@@ -461,8 +461,10 @@ export function Faq() {
       <Section heading="Can I just invoice, and have the rest planned for me?">
         <p>
           Yes. Every job starts from an invoice. Save it with the service, the day and the time, and the job lands
-          on your calendar with its shopping and prep on a suggested day, ready for you to give them your own day and
-          time, inside the windows you set for each service. The same calendar shows on your phone, and pop-up notifications tell you about new date
+          on your calendar with its shopping, prep and cook days: each starts on a suggested day from your settings and
+          you can pick any other day on the invoice itself. Lines fill themselves in as you type, from your menus and
+          what you have charged before. The calendar is colour-coded (paid, not paid yet, shop, prep and more) and the
+          same colours can go to your iPhone, and pop-up notifications tell you about new date
           requests, orders, reviews and enquiries, and remind you before each shop, prep and job.
         </p>
       </Section>

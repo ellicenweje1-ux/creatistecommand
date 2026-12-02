@@ -90,8 +90,9 @@ def event(
     return lines
 
 
-def calendar(name: str, events: list[list[str]]) -> str:
-    """Wrap VEVENTs in a VCALENDAR and return the full folded ICS text."""
+def calendar(name: str, events: list[list[str]], *, color: str = "", refresh_hours: int = 0) -> str:
+    """Wrap VEVENTs in a VCALENDAR and return the full folded ICS text. `color` (#RRGGBB) is the colour Apple Calendar
+    gives the calendar when it is subscribed to; `refresh_hours` asks calendar apps to check back that often."""
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -101,6 +102,10 @@ def calendar(name: str, events: list[list[str]]) -> str:
         f"X-WR-CALNAME:{_esc(name)}",
         f"NAME:{_esc(name)}",
     ]
+    if color:
+        lines.append(f"X-APPLE-CALENDAR-COLOR:{color}")
+    if refresh_hours:
+        lines += [f"X-PUBLISHED-TTL:PT{refresh_hours}H", f"REFRESH-INTERVAL;VALUE=DURATION:PT{refresh_hours}H"]
     for ev in events:
         lines.extend(ev)
     lines.append("END:VCALENDAR")

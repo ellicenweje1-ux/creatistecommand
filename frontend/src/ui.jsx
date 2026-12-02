@@ -334,11 +334,24 @@ export function Tabs({ tabs, value, onChange }) {
   )
 }
 
+/* × at the end of a search box: clears it in one tap and keeps the cursor in the box. Shown only when there's text. */
+export function ClearButton({ onClear, label = 'Clear search' }) {
+  return (
+    <button type="button" aria-label={label} title={label} onMouseDown={(e) => e.preventDefault()} onClick={onClear} data-clear-search
+      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-fg/40 transition-colors hover:text-fg">
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-fg/10"><Icon name="x" size={12} strokeWidth={2.4} /></span>
+    </button>
+  )
+}
+
 export function SearchInput({ value, onChange, placeholder = 'Search…', className = '' }) {
+  const ref = useRef(null)
   return (
     <div className={cls('relative', className)}>
       <Icon name="search" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg/35" />
-      <input className="input pl-9" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+      <input ref={ref} className="input pl-9 pr-10" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.stopPropagation(); onChange('') } }} />
+      {value ? <ClearButton onClear={() => { onChange(''); ref.current?.focus() }} /> : null}
     </div>
   )
 }

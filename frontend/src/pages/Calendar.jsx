@@ -10,6 +10,7 @@ import { parseTime, showTime, timeHint, timeRange } from '../timeinput'
 import { HoldsStrip } from './Bookings'
 import { InvoiceEditorModal } from './Finance'
 import { CalendarFeedCard, NotificationsCard } from './Settings'
+import { DIARY_TYPES, PHONE_FEEDS, cardStyle, chipStyle, hexOf, swatchStyle, typeOf } from '../diarycolours'
 
 /* Calendar — invoice-first. Every job starts as an invoice (or a website order / date request); saving it puts the job on
    its day, and the service's setup adds its shop and prep as steps with a window of days. Each step sits on a suggested
@@ -32,22 +33,24 @@ const monthRange = (ym) => {
 const windowText = ([a, b]) => (a === b ? `On ${short(a)}` : `Any day ${short(a)} to ${short(b)}`)
 const daysBetween = (a, b) => { const out = []; for (let d = a; d <= b && out.length < 40; d = addDaysISO(d, 1)) out.push(d); return out }
 const runWord = (st) => (st.kind === 'shop' ? 'shop run' : st.kind === 'prep' ? 'prep session' : st.name.toLowerCase())
-const KIND_STYLE = {
-  day: 'border-copper bg-copper text-ink',
-  shop: 'border-copper text-fg',
-  prep: 'border-line bg-parchment text-fg',
-  custom: 'border-line bg-parchment text-fg',
-  held: 'border-dashed border-copper text-copper',
-  calendar: 'border-dashed border-fg/30 text-fg/60',
-  block: 'border-dashed border-fg/30 text-fg/60',
-  todo: 'border-line text-fg/80',
+// A small square in the colour of a type (see ../diarycolours.js: the Diary's colour code).
+const Dot = ({ type }) => <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: hexOf(type) }} aria-hidden="true" />
+
+/* The key to the colours, so nobody has to remember them. Only the colours on screen are listed, plus the main four. */
+function ColourKey({ days }) {
+  const present = new Set(days.flatMap((d) => d.entries.map(typeOf)))
+  const always = new Set(['paid', 'unpaid', 'shop', 'prep'])
+  return (
+    <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-fg/65" aria-label="Colour key" data-colour-key>
+      {DIARY_TYPES.filter((t) => always.has(t.id) || present.has(t.id)).map((t) => (
+        <span key={t.id} className="inline-flex items-center gap-1.5" data-key={t.id}>
+          <span className="inline-block h-3 w-4 rounded-[3px]" style={swatchStyle(t.id, { dash: t.id === 'held' || t.id === 'block' })} aria-hidden="true" />{t.label}
+        </span>
+      ))}
+      <span className="inline-flex items-center gap-1.5 text-fg/50"><span className="inline-block h-3 w-4 rounded-[3px] opacity-80" style={swatchStyle('shop', { dash: true })} aria-hidden="true" />Dashed: a suggested day</span>
+    </div>
+  )
 }
-const DOT = {
-  day: 'bg-copper', shop: 'border-[1.5px] border-copper', prep: 'border border-fg/40 bg-parchment', custom: 'border border-fg/40 bg-parchment',
-  held: 'border-[1.5px] border-dashed border-copper', calendar: 'border-[1.5px] border-dashed border-fg/40',
-  todo: 'rounded-full border-[1.5px] border-fg/50',
-}
-const Dot = ({ kind }) => <span className={cls('inline-block h-2.5 w-2.5 shrink-0 rounded-[3px]', DOT[kind] || DOT.prep)} aria-hidden="true" />
 
 export default function CalendarPage() {
   const { user } = useAuth()
@@ -161,16 +164,9 @@ function CalendarTab() {
             {canInvoice ? <Button size="sm" icon="plus" onClick={() => setInvoice({})} data-new-invoice>New invoice</Button> : null}
           </div>
         </div>
-        <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg/55" aria-label="Key">
-          <span className="inline-flex items-center gap-1.5"><Dot kind="shop" />Shop</span>
-          <span className="inline-flex items-center gap-1.5"><Dot kind="prep" />Prep</span>
-          <span className="inline-flex items-center gap-1.5"><Dot kind="day" />On the day</span>
-          <span className="inline-flex items-center gap-1.5"><Dot kind="held" />Held for a date request</span>
-          <span className="inline-flex items-center gap-1.5"><Dot kind="calendar" />From your other calendar, or blocked out</span>
-          <span className="inline-flex items-center gap-1.5"><Dot kind="todo" />To-do</span>
-        </div>
+        <ColourKey days={days} />
         {days.some((d) => d.entries.some((e) => e.auto)) ? (
-          <p className="mb-3 text-xs text-fg/55" data-suggested-note>A dashed shop or prep is on a <strong>suggested day</strong>. Tap it to give it your own day and time, or tell Mise.</p>
+          <p className="mb-3 text-xs text-fg/55" data-suggested-note>A dashed shop or prep is on a <strong>suggested day</strong>. Tap it to give it your own day and time (any day you like), or set it on the invoice.</p>
         ) : null}
         {view === 'month' ? (
           <MonthGrid days={days} month={month} today={today} sel={sel} onSelect={setSel} onEntry={clickEntry}
@@ -208,11 +204,6 @@ function CalendarTab() {
   )
 }
 
-const CHIP = {
-  day: 'bg-copper text-ink', shop: 'border border-copper text-fg', prep: 'border border-fg/25 bg-parchment text-fg', custom: 'border border-fg/25 bg-parchment text-fg',
-  held: 'border border-dashed border-copper text-copper', calendar: 'border border-dashed border-fg/30 text-fg/60', block: 'border border-dashed border-fg/30 text-fg/60',
-  todo: 'text-fg/70',
-}
 const CHIP_ORDER = { day: 0, held: 1, shop: 2, prep: 3, custom: 3, block: 4, calendar: 4, todo: 5 }
 const firstName = (s) => (s || '').trim().split(/\s+/)[0] || ''
 const chipText = (e) => (e.kind === 'day' ? firstName(e.who) : e.kind === 'held' ? `Held ${firstName(e.who)}` : ['shop', 'prep', 'custom'].includes(e.kind) ? `${e.label} ${firstName(e.who)}`
@@ -235,7 +226,8 @@ function MonthGrid({ days, month, today, sel, onSelect, onEntry, onInvoice, onBl
                 d.workday ? 'bg-card' : 'bg-base', !inMonth && 'opacity-40', sel === d.date && 'ring-2 ring-inset ring-copper')}>
               <span className={cls('self-start text-[11px] font-semibold leading-5', d.date === today ? 'rounded-full bg-copper px-1.5 text-ink' : 'px-0.5 text-fg/70')}>{Number(d.date.slice(8))}</span>
               {chips.slice(0, 3).map((e, i) => (
-                <span key={i} className={cls('block truncate rounded px-1 text-[9px] font-medium leading-[1.35] sm:text-[11px]', CHIP[e.kind] || CHIP.prep, e.auto && 'border-dashed opacity-80')} data-chip={e.kind}>{chipText(e)}</span>
+                <span key={i} className={cls('block truncate rounded-[3px] px-1 text-[9px] font-medium leading-[1.35] text-fg sm:text-[11px]', e.auto && 'opacity-80')}
+                  style={chipStyle(e)} data-chip={e.kind} data-type={typeOf(e)}>{chipText(e)}</span>
               ))}
               {chips.length > 3 ? <span className="px-0.5 text-[9px] text-fg/50 sm:text-[10px]">+{chips.length - 3} more</span> : null}
             </button>
@@ -263,8 +255,8 @@ function MonthGrid({ days, month, today, sel, onSelect, onEntry, onInvoice, onBl
 function Entry({ e, onClick }) {
   if (e.kind === 'todo') {
     return (
-      <button type="button" onClick={onClick} data-entry="todo" title={e.done ? 'Not done after all' : 'Tick off'}
-        className={cls('flex w-full min-w-0 items-start gap-1.5 rounded-lg border px-2 py-1.5 text-left transition-opacity hover:opacity-90', KIND_STYLE.todo, e.done && 'opacity-50')}>
+      <button type="button" onClick={onClick} data-entry="todo" data-type="todo" title={e.done ? 'Not done after all' : 'Tick off'} style={cardStyle(e)}
+        className={cls('flex w-full min-w-0 items-start gap-1.5 rounded-lg px-2 py-1.5 text-left text-fg transition-opacity hover:opacity-90', e.done && 'opacity-50')}>
         <span className={cls('mt-0.5 inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border-[1.5px]', e.done ? 'border-copper bg-copper text-ink' : 'border-fg/50')}>
           {e.done ? <svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17l9-10" /></svg> : null}
         </span>
@@ -278,10 +270,12 @@ function Entry({ e, onClick }) {
   const allDay = e.kind === 'held' || e.kind === 'calendar' || e.kind === 'block'
   const t = e.time ? timeRange(e.time, e.end) : allDay ? 'All day' : e.auto ? 'Suggested day' : 'Any time'
   const head = e.kind === 'held' ? 'Held' : e.kind === 'calendar' ? 'Busy' : e.kind === 'block' ? e.sub : e.label
+  const type = typeOf(e)
+  const payWord = e.kind === 'day' && !e.preorder ? (e.pay === 'paid' ? 'Paid' : 'Not paid yet') : ''
   return (
-    <button type="button" onClick={onClick} data-entry={e.kind} data-auto={e.auto ? '1' : undefined}
-      className={cls('w-full min-w-0 rounded-lg border px-2 py-1.5 text-left transition-opacity hover:opacity-90', KIND_STYLE[e.kind] || KIND_STYLE.prep, e.auto && 'border-dashed opacity-80')}>
-      <span className="block text-[10px] font-semibold uppercase tracking-wide">{head} · {t}</span>
+    <button type="button" onClick={onClick} data-entry={e.kind} data-type={type} data-auto={e.auto ? '1' : undefined} style={cardStyle(e)}
+      className={cls('w-full min-w-0 rounded-lg px-2 py-1.5 text-left text-fg transition-opacity hover:opacity-90', e.auto && 'opacity-80', allDay && e.kind !== 'held' && 'text-fg/70')}>
+      <span className="block text-[10px] font-semibold uppercase tracking-wide">{[head, t, payWord].filter(Boolean).join(' · ')}</span>
       <span className="block break-words text-[13px] font-medium leading-snug">{e.who}</span>
       {e.sub && e.kind !== 'block' ? <span className="block break-words text-[11px] leading-snug opacity-75">{e.sub}</span> : null}
     </button>
@@ -335,7 +329,7 @@ function JobModal({ job: target, onClose, onChanged, canInvoice, onMakeInvoice, 
     setBusy(true)
     try {
       const j = await api.patch(`/jobs/${job.id}`, payload)
-      done(j, payload.date ? `Moved to ${fmtDate(j.date)}.${j.cleared ? ` ${j.cleared} step${j.cleared > 1 ? 's' : ''} moved to a new suggested day.` : ''}` : 'Saved')
+      done(j, payload.date ? `Moved to ${fmtDate(j.date)}.${j.shifted ? ` The ${j.shifted === 1 ? 'day you set for its shop or prep' : 'days you set for its shop and prep'} moved with it.` : ''}` : 'Saved')
     } catch (e) { toastErr(e) } finally { setBusy(false) }
   }
 
@@ -368,7 +362,7 @@ function JobModal({ job: target, onClose, onChanged, canInvoice, onMakeInvoice, 
             <p className="label">On the day</p>
             <ul className="divide-y divide-line rounded-lg border border-line">
               {job.days.map((d) => (
-                <li key={d} className="flex items-center gap-2 px-3 py-2 text-sm"><Dot kind="day" /><span className="flex-1"><span className="font-medium">{job.day_label}</span> · {fmtDate(d)}</span>
+                <li key={d} className="flex items-center gap-2 px-3 py-2 text-sm"><Dot type={job.preorder ? 'preorder' : job.pay === 'paid' ? 'paid' : 'unpaid'} /><span className="flex-1"><span className="font-medium">{job.day_label}</span> · {fmtDate(d)}</span>
                   <span className="text-fg/60">{job.start_time ? timeRange(job.start_time, job.end_time) : 'Time not set'}</span></li>
               ))}
             </ul>
@@ -387,7 +381,7 @@ function JobModal({ job: target, onClose, onChanged, canInvoice, onMakeInvoice, 
             <p className="label">Before the day</p>
             {job.steps.length ? job.steps.map((st, si) => (
               <div key={si} className="mb-2 rounded-lg border border-line px-3 py-2.5" data-step={st.kind}>
-                <div className="flex flex-wrap items-center gap-2 text-sm"><Dot kind={st.kind} /><span className="font-medium">{st.name}</span><span className="ml-auto text-xs text-fg/55">{windowText(st.window)}</span></div>
+                <div className="flex flex-wrap items-center gap-2 text-sm"><Dot type={['shop', 'prep'].includes(st.kind) ? st.kind : 'custom'} /><span className="font-medium">{st.name}</span><span className="ml-auto text-xs text-fg/55">Usually {windowText(st.window).replace(/^On /, 'on ').replace(/^Any day /, 'any day ')}</span></div>
                 {st.sessions.map((s, ii) => {
                   const editing = edit && edit.si === si && edit.ii === ii
                   return (
@@ -404,14 +398,17 @@ function JobModal({ job: target, onClose, onChanged, canInvoice, onMakeInvoice, 
                             {daysBetween(st.window[0], st.window[1]).map((d) => {
                               const off = !work.includes((dow(d) + 6) % 7)
                               return (
-                                <button key={d} type="button" disabled={off} title={off ? 'Not one of your working days' : undefined} onClick={() => setEdit({ ...edit, day: d })}
+                                <button key={d} type="button" title={off ? 'Not one of your working days' : undefined} onClick={() => setEdit({ ...edit, day: d })}
                                   aria-pressed={edit.day === d} data-plan-day={d}
-                                  className={cls('rounded-full border px-3 py-1 text-xs', edit.day === d ? 'border-copper bg-copper text-ink' : 'border-line hover:border-copper/60', off && 'cursor-not-allowed opacity-40')}>
-                                  {short(d)}{off ? ' · off' : ''}
+                                  className={cls('rounded-full border px-3 py-1 text-xs', edit.day === d ? 'border-copper bg-copper text-ink' : 'border-line hover:border-copper/60', off && edit.day !== d && 'opacity-50')}>
+                                  {short(d)}{off ? ' · day off' : ''}
                                 </button>
                               )
                             })}
                           </div>
+                          <Field label="Or any other day" className="mt-3">
+                            <Input type="date" value={edit.day || ''} onChange={(e) => setEdit({ ...edit, day: e.target.value })} className="!w-48" data-plan-any-day />
+                          </Field>
                           <Field label="Time, written however you like" hint={timeHint(edit.text)} className="mt-3">
                             <Input value={edit.text} onChange={(e) => setEdit({ ...edit, text: e.target.value })} placeholder="e.g. 8 or 9:30" autoComplete="off"
                               onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); savePlan() } }} data-plan-time />
@@ -490,7 +487,7 @@ function ServicesTab() {
 
   return (
     <div className="space-y-5 pb-20">
-      <p className="max-w-3xl text-sm text-fg/65">How each service usually runs. When you save an invoice, its job gets these steps, each with a window of days; you then pick the day and type the time. Changes here apply to new invoices. Jobs already on your calendar keep their plan.</p>
+      <p className="max-w-3xl text-sm text-fg/65">How each service usually runs. When you save an invoice, its job gets these steps, each starting on a suggested day (the last working day of its window). On each invoice, or on the calendar, you can give any step any day. Changes here apply to new invoices. Jobs already on your calendar keep their plan.</p>
       <div className="grid gap-4 xl:grid-cols-2">
         {services.map((s, i) => (
           <Card key={s.id || i} className="p-4" data-service={s.name}>
@@ -671,6 +668,7 @@ function PhoneTab() {
         </Card>
       </div>
       <div className="space-y-5">
+        {owner && user?.calendar_token ? <ColourFeedsCard token={user.calendar_token} /> : null}
         {owner && user?.calendar_token ? <CalendarFeedCard token={user.calendar_token} /> : null}
         {owner && setup ? (
           <Card className="p-4">
@@ -682,6 +680,54 @@ function PhoneTab() {
       </div>
     </div>
     </div>
+  )
+}
+
+/* The colour code on the iPhone. An iPhone colours whole calendars, not single events, so each colour comes as its own
+   calendar (already set to its colour). One download adds them all; or copy them one at a time for Google or a Mac. */
+function ColourFeedsCard({ token }) {
+  const base = `${window.location.origin}/api/calendar/${token}`
+  const [open, setOpen] = useState(false)
+  const copy = (url) => navigator.clipboard.writeText(url).then(() => toast('Link copied', 'sage')).catch(() => toast('Press and hold the link to copy it'))
+  return (
+    <Card title="Your colours on your iPhone" data-colour-feeds>
+      <p className="mb-3 text-sm text-fg/65">
+        Your iPhone gives each <span className="font-medium text-fg">calendar</span> one colour, so Command sends each colour as its own calendar,
+        already coloured to match your Diary. Add them once and they keep themselves up to date.
+      </p>
+      <ul className="mb-3 grid gap-1.5 sm:grid-cols-2" data-feed-swatches>
+        {PHONE_FEEDS.map((t) => (
+          <li key={t.id} className="flex items-center gap-2 text-sm" data-feed={t.id}>
+            <span className="inline-block h-3.5 w-3.5 shrink-0 rounded-full" style={{ background: t.hex }} aria-hidden="true" />
+            <span className="min-w-0 flex-1">Command · {t.phone}</span>
+          </li>
+        ))}
+      </ul>
+      <a href={`${base}/iphone.mobileconfig`} className="inline-flex items-center gap-2 rounded-lg bg-copper px-4 py-2 text-sm font-medium text-ink hover:bg-copper-dark" data-feed-profile>
+        Add them all to my iPhone
+      </a>
+      <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm text-fg/75" data-feed-profile-steps>
+        <li>Open this page in <strong>Safari</strong> on your iPhone and tap <strong>Add them all to my iPhone</strong>, then <strong>Allow</strong>.</li>
+        <li>Open the iPhone <strong>Settings</strong> app and tap <strong>Profile Downloaded</strong> near the top (or General → VPN &amp; Device Management), then <strong>Install</strong>.</li>
+        <li>Open the <strong>Calendar</strong> app and tap <strong>Calendars</strong>: the Command colours are listed there. If one shows in the wrong colour, tap its <strong>ⓘ</strong> and pick the colour shown here.</li>
+        <li>Already added the single Command calendar before? Delete that one (Settings → Apps → Calendar → Calendar Accounts → Subscribed Calendars), or everything shows twice.</li>
+      </ol>
+      <p className="mt-2 text-xs text-fg/50">The download only adds these calendars. You can remove them any time under Settings → General → VPN &amp; Device Management.</p>
+      <button type="button" onClick={() => setOpen(!open)} className="mt-3 text-xs font-medium text-copper underline-offset-2 hover:underline" data-feed-links-toggle>
+        {open ? 'Hide the separate links' : 'Use Google Calendar, a Mac or Outlook? Copy each link'}
+      </button>
+      {open ? (
+        <ul className="mt-2 divide-y divide-line rounded-lg border border-line" data-feed-links>
+          {PHONE_FEEDS.map((t) => (
+            <li key={t.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+              <span className="inline-block h-3 w-3 shrink-0 rounded-full" style={{ background: t.hex }} aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{t.phone}</span>
+              <Button size="sm" variant="secondary" onClick={() => copy(`${base}/${t.id}.ics`)} data-feed-copy={t.id}>Copy link</Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </Card>
   )
 }
 

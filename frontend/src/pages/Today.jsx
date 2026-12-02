@@ -6,6 +6,7 @@ import { useAuth } from '../auth'
 import { cls, fmtMoney } from '../format'
 import { showTime, timeRange } from '../timeinput'
 import { Button, Icon, Spinner, toast, toastErr } from '../ui'
+import { hexOf, typeOf } from '../diarycolours'
 
 /* Today: the one screen to open in the morning. The assistant at the top (say or type what you need), then what is
    waiting for you, what does not match between money and dates, today and the next few days, and your to-dos.
@@ -18,10 +19,6 @@ const longDay = (iso) => { const d = at(iso); return `${WD[d.getDay()]} ${d.getD
 const shortDay = (iso) => { const d = at(iso); return `${WD[d.getDay()].slice(0, 3)} ${d.getDate()} ${MON[d.getMonth()].slice(0, 3)}` }
 
 const NEED_ICON = { request: 'calendar', deposit: 'coins', lapsed: 'alert', order: 'cart', review: 'star', enquiry: 'mail', overdue: 'clock' }
-const DOT = {
-  day: 'bg-copper', shop: 'border-[1.5px] border-copper', prep: 'border border-fg/40 bg-parchment', custom: 'border border-fg/40 bg-parchment',
-  held: 'border-[1.5px] border-dashed border-copper', calendar: 'border-[1.5px] border-dashed border-fg/40', block: 'border-[1.5px] border-dashed border-fg/40',
-}
 
 function Tick({ done, onClick, label }) {
   return (
@@ -51,10 +48,10 @@ function EntryRow({ e, onTick, onOpen }) {
   return (
     <li>
       <button type="button" onClick={() => onOpen(e)} className="flex w-full items-center gap-3 py-2 text-left hover:opacity-80" data-entry={e.kind}>
-        <span className={cls('inline-block h-3 w-3 shrink-0 rounded-[3px]', DOT[e.kind] || DOT.prep)} aria-hidden="true" />
+        <span className={cls('inline-block h-3 w-3 shrink-0 rounded-[3px]', e.auto && 'opacity-60')} style={{ background: hexOf(typeOf(e)) }} data-type={typeOf(e)} aria-hidden="true" />
         <span className="min-w-0 flex-1 text-sm">
           <span className="font-medium">{head}</span>{e.kind !== 'block' ? <span> · {e.who}</span> : null}
-          <span className="ml-2 text-xs text-fg/45">{[t, e.auto ? 'suggested day' : '', e.kind === 'day' ? e.sub : ''].filter(Boolean).join(' · ')}</span>
+          <span className="ml-2 text-xs text-fg/45">{[t, e.auto ? 'suggested day' : '', e.kind === 'day' ? e.sub : '', e.kind === 'day' && !e.preorder && e.pay !== 'paid' ? 'not paid yet' : ''].filter(Boolean).join(' · ')}</span>
         </span>
         <Icon name="chevronRight" size={14} className="shrink-0 text-fg/30" />
       </button>
