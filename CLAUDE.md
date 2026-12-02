@@ -132,7 +132,7 @@ All built + verified this wave (branch `claude/optimistic-meitner-yqvl2l`) — *
     27–31), so those were built; the wider rebuild still waits for her.
 
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
-All built + verified on branch `claude/creative-platform-scan-03hsi4` (**merge to `main` to deploy**; see the 2 Dec session).
+All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
 27. ✅ **Per-invoice shop / prep / cook days** ("my cook days, shop days etc always change"): defaults from Your services, any day per invoice, straight into the Diary + phone.
 28. ✅ **Type-ahead on invoice lines** (past lines with last price, menus incl. sizes, packages, charges; "s"/"l" = small/large size; "£45" typed on the end).
 29. ✅ **Diary colour code** (paid / not paid yet / pre-orders / shop / prep / cook & other / date requests / to-dos / blocked).
@@ -227,6 +227,10 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` (**merge t
   Then merge. Set her usual days once under Calendar → Your services (e.g. Batchfully: shop the day before, prep on the day) so the
   suggestions start right; each invoice can still change them. iPhone: Calendar → Phone & notifications → "Add them all to my iPhone"
   in Safari, then delete the old single Command calendar.
+- **MERGED to `main` on 2 Dec 2026 ("Ok let's merge the new version")**, a fast-forward of the branch (main had not moved since
+  176582b). Pre-merge check: the new code booted on a copy of a database made by the live 176582b code: `invoices.service_steps` added,
+  all 5 invoices identical in every original column, finance/today/standing/calendar/holds/pre-orders 200, all three phone feeds work
+  (18/18); `npm run build` clean.
 - **No version bump** (standing rule).
 
 ### Follow-on (same 2 Dec session — THE CLASSIC REFERENCE: every live screen kept, with Keep marks)
@@ -236,7 +240,7 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` (**merge t
   can't be lost; run it beside anything with `git worktree add ../command-classic 176582b`, bring a file back with
   `git checkout 176582b -- <path>`. A local tag `classic-2026-12-02` was made but **the push was refused (403: this session may push only
   its own branch)**; not retried. Ellice can make a permanent named copy herself: GitHub → Releases → Draft a new release → tag
-  `classic-2026-12-02`, target `main`, before the next merge.
+  `classic-2026-12-02`, Target → Recent commits → 176582b ("What's Up Christmas copy shortened…", 28 Nov); main has moved on since.
 - **The browsable reference = artifact "Command Classic Reference"** https://claude.ai/artifact/T2aahypEuEjSAzLVBetfBZ (private to her;
   copy in `docs/reference/command-classic-2026-12-02/`: `index.html` works offline, `README.md` lists all 75 screens with what each does,
   `shots/` = 75 desktop + 24 phone WebP). Sections: everyday (her 7 menu items + their windows), running events (More tools), kitchen,

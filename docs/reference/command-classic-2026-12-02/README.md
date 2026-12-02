@@ -13,7 +13,7 @@ case there's anything I've missed I want to keep or go back to in my new version
   branch made from it, so it can't be lost. Look at it or run it beside the new version with
   `git worktree add ../command-classic 176582b`; bring one file back with `git checkout 176582b -- <path>`. (A tag `classic-2026-12-02`
   was made but this session may only push its own branch, so it isn't on GitHub; Ellice can make a permanent named copy in GitHub:
-  Releases, Draft a new release, tag `classic-2026-12-02`, target `main`, before the next merge.)
+  Releases, Draft a new release, tag `classic-2026-12-02`, Target: Recent commits, 176582b.)
 - **Not in the pictures:** the 2 Dec work (per-invoice shop/prep/cook days, diary colours + iPhone colour calendars, invoice type-ahead,
   search ×), ready on `claude/creative-platform-scan-03hsi4` but not live; Mise (needs the live AI key); the catering website (`site/`).
   Names, orders and money are sample data (demo chef with her own services copied in).
