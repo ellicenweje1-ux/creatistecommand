@@ -1,0 +1,482 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>Command Classic Reference</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;1,500&display=swap">
+<style>
+/* VOICE work: a calm reference Ellice keeps beside the rebuild
+   IDEA an archive catalogue of her own platform: each screen a plate with its caption and a Keep stamp
+   PICTURE the screens themselves, large, two to a row; tap one for the whole screen
+   COLOUR her brand: ivory #FFFBF5 or black #0C0A08 ground, gold #BFA987, warm greys
+   TYPE Playfair Display (her wordmark face) + Outfit (her app's text face)
+   LAYOUT laptop: title with three figures on the right, sticky filter bar, plates two-up; phone: stacked, chips scroll sideways */
+:root{color-scheme:light dark;--bg:light-dark(#FFFBF5,#0C0A08);--ink:light-dark(#1B1611,#F4EDE1);--muted:light-dark(#695E50,#A99D8B);--line:light-dark(#E6DBC8,#2B251D);--panel:light-dark(#F6EEE1,#16130F);--gold:light-dark(#7E6738,#CDB993);--fill:#BFA987;--screen:#0C0A08}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Outfit,system-ui,sans-serif;overflow-x:clip}
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:9}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;font-weight:500;letter-spacing:-.02em;line-height:1.05;margin:0}
+button{font:inherit}
+.top{padding-block:clamp(28px,4vw,56px) 22px}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 40px;align-items:end}
+h1{font-size:clamp(34px,4.4vw,52px);max-width:24ch}
+.lede{max-width:64ch;margin:16px 0 0;color:var(--muted);font-size:17px}
+.status{margin:10px 0 0;font-size:15px;color:var(--gold)}
+.figs{display:flex;gap:32px;margin:0}
+.figs dt{font-size:14px;color:var(--muted);white-space:nowrap}
+.figs dd{margin:4px 0 0;font:500 44px/1 "Playfair Display",Georgia,serif;font-variant-numeric:tabular-nums}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:8;background:var(--bg);border-bottom:1px solid var(--line);padding-block:10px}
+.barin{display:flex;gap:12px;align-items:center}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex:1;padding-block:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font-size:15px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;padding:7px 13px;min-height:40px;cursor:pointer;white-space:nowrap}
+.chip:hover{border-color:var(--fill)}
+.chip[aria-pressed=true]{border-color:var(--fill);background:color-mix(in srgb,var(--fill) 20%,transparent)}
+.chip b{font-weight:600;color:var(--gold)}
+.find{position:relative;flex:0 0 230px}
+.find input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 40px 8px 12px;min-height:42px}
+.find input:focus,.notewrap textarea:focus{outline:2px solid var(--fill);outline-offset:1px}
+.clear{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;border-radius:8px;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.clear:hover{color:var(--ink)}
+.clear svg,.ib svg{width:16px;height:16px}
+section{padding-block:40px 4px}
+.sechead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin-bottom:22px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+h2{font-size:clamp(27px,3vw,36px)}
+.sechead p{margin:0;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:40px 30px}
+.card{display:flex;flex-direction:column}
+.shot{position:relative;display:block;width:100%;aspect-ratio:16/10;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--screen);cursor:zoom-in}
+.shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.shot.m img{width:40%;height:auto;margin:18px auto 0;border-radius:14px 14px 0 0;object-fit:fill}
+.shot:hover,.shot:focus-visible{border-color:var(--fill);outline:none}
+.see{position:absolute;right:10px;bottom:10px;font-size:13px;background:#0C0A08;color:#F4EDE1;border:1px solid #BFA987;border-radius:999px;padding:4px 11px;opacity:0;transition:opacity .15s}
+.shot:hover .see,.shot:focus-visible .see{opacity:1}
+.card.kept .shot{border-color:var(--fill);box-shadow:0 0 0 1px var(--fill)}
+.cap{display:flex;flex-direction:column;flex:1;padding-top:16px}
+h3{font-size:25px}
+.where{margin:6px 0 0;font-size:14px;color:var(--muted)}
+.cap ul,.vside ul{margin:10px 0 0;padding-left:18px;font-size:15px}
+.cap li,.vside li{margin-top:5px}
+.cap li::marker,.vside li::marker{color:var(--fill)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:auto;padding-top:16px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px}
+.seg button{font-size:14px;border:0;background:none;color:var(--muted);padding:6px 13px;border-radius:999px;min-height:34px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.keep{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:500;color:var(--gold);background:transparent;border:1.5px solid var(--fill);border-radius:999px;padding:8px 16px;min-height:42px;cursor:pointer;margin-left:auto}
+.keep svg{width:16px;height:16px;opacity:.3}
+.keep:hover{background:color-mix(in srgb,var(--fill) 14%,transparent)}
+.keep[aria-pressed=true]{background:var(--fill);color:#0C0A08}
+.keep[aria-pressed=true] svg{opacity:1}
+.keep:disabled{opacity:.55;cursor:default}
+.notewrap{display:block;margin-top:12px}
+.notewrap span{display:block;font-size:14px;color:var(--muted);margin-bottom:5px}
+.notewrap textarea{display:block;width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:vertical}
+body.nodb .keep,body.nodb .notewrap{display:none!important}
+.empty{padding:56px 0;color:var(--muted);font-size:17px}
+.foot{margin-top:48px;padding-block:36px calc(48px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);color:var(--muted);font-size:15px}
+.foot p{max-width:78ch;margin:0 0 10px}
+.foot strong{color:var(--ink);font-weight:500}
+.viewer{position:fixed;inset:0;z-index:20;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr);padding-top:env(safe-area-inset-top,0px)}
+.vhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding-block:10px;border-bottom:1px solid var(--line)}
+.vhead h2{flex:1 1 220px;font-size:clamp(23px,2.4vw,29px)}
+.vpos{font-size:14px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ib{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:999px;min-height:40px;padding:6px 14px;cursor:pointer}
+.ib:hover{border-color:var(--fill)}
+.vbody{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:0}
+.vimg{overflow:auto;background:var(--screen);padding:20px;overscroll-behavior:contain}
+.vimg img{display:block;width:100%;max-width:1280px;margin:0 auto;border-radius:8px}
+.vimg.m img{max-width:390px;border-radius:18px}
+.vside{overflow:auto;border-left:1px solid var(--line);padding-block:22px calc(32px + env(safe-area-inset-bottom,0px));padding-inline:24px}
+.vside .ctl{margin-top:18px}
+@media(max-width:899px){.vbody{display:block;overflow:auto}.vimg{max-height:62svh}.vside{border-left:0;padding-inline:max(5vw,16px)}}
+@media(max-width:1100px){.chips{mask-image:linear-gradient(to right,#000 90%,transparent);-webkit-mask-image:linear-gradient(to right,#000 90%,transparent);padding-right:24px}}
+@media(max-width:760px){.lede{font-size:16px}.head{grid-template-columns:minmax(0,1fr)}.figs{gap:24px}.figs dd{font-size:34px}.barin{flex-wrap:wrap}.find{flex:1 1 100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="band top">
+  <div class="wrap head">
+    <div>
+      <h1>The Creatiste Command, as it is today</h1>
+      <p class="lede">Every screen of Command as it was live on 2 December 2026, kept so nothing gets lost while we build the new version. Tap a picture to see the whole screen. Press Keep this on anything the new version must still do, and add a note if it’s only part of a screen.</p>
+      <p class="status" id="status">Loading your marks…</p>
+    </div>
+    <dl class="figs">
+      <div><dt>Screens</dt><dd id="nScreens">75</dd></div>
+      <div><dt>Also on phone</dt><dd id="nPhone">24</dd></div>
+      <div><dt>Marked to keep</dt><dd id="nKept">0</dd></div>
+    </dl>
+  </div>
+</header>
+
+<nav class="band bar" aria-label="Filter screens">
+  <div class="wrap barin">
+    <div class="chips" id="chips"></div>
+    <div class="find">
+      <input id="q" type="text" placeholder="Find a screen" aria-label="Find a screen" autocomplete="off">
+      <button class="clear" id="qClear" type="button" aria-label="Clear the search" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+  </div>
+</nav>
+
+<main class="band"><div class="wrap" id="list"></div><p class="wrap empty" id="empty" hidden>No screen matches that. Try another word, or clear the search.</p></main>
+
+<footer class="band foot">
+  <div class="wrap">
+    <p><strong>The exact code of this version is kept in GitHub</strong> (version 176582b), so any screen here can be brought back exactly as it is.</p>
+    <p>Names, orders and money in the pictures are sample data. Mise, the assistant, isn’t shown because it needs the live AI key. Your catering website isn’t part of this.</p>
+    <p>Not in these pictures: today’s changes (shop and prep days on the invoice, diary colours, suggestions as you type, the × in search boxes), which are ready but not live yet.</p>
+  </div>
+</footer>
+
+<div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="vTitle" hidden>
+  <div class="band vhead">
+    <h2 id="vTitle"></h2>
+    <span class="vpos" id="vPos"></span>
+    <button class="ib" id="vPrev" type="button" aria-label="Previous screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>Previous</button>
+    <button class="ib" id="vNext" type="button" aria-label="Next screen">Next<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+    <button class="ib" id="vClose" type="button">Close<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="vbody">
+    <div class="vimg" id="vImg" tabindex="0" aria-label="The whole screen"><img id="vPic" alt=""></div>
+    <aside class="vside">
+      <p class="where" id="vWhere"></p>
+      <ul id="vPts"></ul>
+      <div class="ctl">
+        <div class="seg" id="vSeg" role="group" aria-label="Screen size"><button type="button" data-v="d" aria-pressed="true">Desktop</button><button type="button" data-v="m" aria-pressed="false">Phone</button></div>
+        <button class="keep" id="vKeep" type="button" aria-pressed="false"></button>
+      </div>
+      <label class="notewrap" id="vNoteWrap" hidden><span>What must carry over? (optional)</span><textarea id="vNote" rows="3"></textarea></label>
+    </aside>
+  </div>
+</div>
+
+<script>
+{
+const DIMS = {"admin-chefs-d":[1280,900],"admin-d":[1280,1019],"admin-founders-d":[1280,900],"admin-onboarding-d":[1280,1230],"admin-payments-d":[1280,900],"admin-pricing-d":[1280,900],"admin-showcase-d":[1280,900],"admin-support-d":[1280,900],"allergens-d":[1280,900],"booking-d":[1280,1941],"booking-designs-d":[1280,900],"booking-m":[488,2753],"booking-money-d":[1280,900],"booking-orders-d":[1280,900],"booking-packing-d":[1280,900],"booking-route-d":[1280,900],"booking-shopping-d":[1280,900],"booking-tasks-d":[1280,900],"bookings-d":[1280,1069],"bookings-m":[488,1647],"calendar-job-d":[1280,1600],"calendar-job-m":[488,1877],"calendar-month-d":[1280,1476],"calendar-month-m":[488,2484],"calendar-week-d":[1280,1180],"clients-d":[1280,1073],"clients-m":[488,2155],"dashboard-d":[1280,1309],"dashboard-m":[488,2753],"designs-d":[1280,900],"enquiry-form-d":[1280,900],"enquiry-form-m":[488,1056],"examples-d":[1280,1402],"expenses-d":[1280,900],"faq-d":[1280,2600],"finance-d":[1280,966],"forgot-d":[1280,900],"founders-invite-d":[1280,1287],"founders-invite-m":[488,2753],"guide-d":[1280,1365],"ideas-d":[1280,900],"inventory-d":[1280,900],"invoice-editor-d":[1280,1600],"invoice-editor-m":[488,1877],"invoices-d":[1280,900],"invoices-m":[488,1275],"landing-d":[1280,3400],"landing-m":[488,3003],"login-d":[1280,900],"login-m":[488,1056],"menus-d":[1280,900],"menus-m":[488,1056],"onboarding-d":[1280,900],"onboarding-m":[488,1089],"orders-d":[1280,900],"packing-d":[1280,900],"packing-m":[488,1056],"phone-d":[1280,2138],"pipeline-d":[1280,1324],"preorder-receipt-d":[1280,900],"preorders-d":[1280,2599],"preorders-m":[488,2753],"privacy-d":[1280,2000],"public-invoice-d":[1280,900],"public-invoice-m":[488,1130],"public-quote-d":[1280,900],"public-receipt-d":[1280,999],"quotes-d":[1280,900],"recipes-d":[1280,900],"recipes-m":[488,1960],"register-d":[1280,900],"reviews-d":[1280,1187],"routes-d":[1280,900],"services-d":[1280,2600],"services-m":[488,2753],"settings-about-d":[1280,900],"settings-appearance-d":[1280,1689],"settings-business-d":[1280,2277],"settings-integrations-d":[1280,2053],"settings-invoices-d":[1280,2600],"settings-membership-d":[1280,900],"settings-profile-d":[1280,900],"settings-profile-m":[488,1056],"settings-recycle-d":[1280,900],"settings-security-d":[1280,900],"shopping-d":[1280,900],"shopping-m":[488,1056],"standing-d":[1280,1941],"standing-m":[488,2753],"suppliers-d":[1280,900],"support-d":[1280,2600],"tasks-d":[1280,1384],"tasks-m":[488,2043],"tastings-d":[1280,900],"team-d":[1280,900],"terms-d":[1280,2000],"today-d":[1280,1827],"today-m":[488,2735],"your-menu-d":[1280,900]};
+const SECTIONS = [
+  ['everyday', 'Your everyday screens', 'The seven on your menu, and the windows that open from them.'],
+  ['events', 'Running events', 'Planning and running an event. These sit under More tools on your menu.'],
+  ['kitchen', 'Kitchen', 'Recipes, menus, stock, shopping and packing.'],
+  ['business', 'Business', 'Reviews, drawing, ideas and help.'],
+  ['settings', 'Settings', 'Every settings page, in the order they appear.'],
+  ['admin', 'Platform admin', 'Only you see these, as the owner of the platform.'],
+  ['public', 'What clients and visitors see', 'Public pages, the documents you send, and the sign-up journey.'],
+];
+const SCREENS = [
+  ['today', 'everyday', 'Today', 'Your home screen, first on the menu', ['Waiting for you: date requests to answer, deposits owed, new orders, reviews and enquiries, overdue invoices.', 'A Paid & booked line when something needs sorting out.', 'Today and Coming up: every shop, prep and service day with its time, plus to-dos you tick in place.', 'On your account Mise sits at the top (it needs the live AI key, so it isn’t in this picture).']],
+  ['calendar-month', 'everyday', 'Calendar, month view', 'Calendar', ['The whole month, Monday to Sunday, with each job’s day showing the client’s first name.', 'Shop and prep days sit on a suggested day, dashed, until you give them a day of your own.', 'Date requests across the top: “I’m free · Confirm” or “Can’t do it”.', 'Tap a day for its full list, “Invoice for this day” or “Block it out”; Block time and New invoice at the top.']],
+  ['calendar-week', 'everyday', 'Calendar, week view', 'Calendar, then Week', ['Seven columns with every entry’s time, client and service.', 'The same entries as the month view, one week at a time.', 'To-dos and blocked-out time show on their day.']],
+  ['calendar-job', 'everyday', 'Job window', 'Calendar, tap any entry', ['One job: its days, service, client and invoice.', 'Each shop or prep step: pick a day in its window, then write the time however you like (“930”, “2pm”).', 'Add or remove extra runs, move the day, set the time on the day.', 'Open the invoice, or make one if there isn’t one yet.']],
+  ['services', 'everyday', 'Your services', 'Calendar, then Your services', ['A card for each service: Batchfully Made, The Home Edit, Clean Dream and the rest.', 'Shop, prep and your own steps, each on or off, with how many days before (for example shop 2 to 1 days before).', 'Day label, usual start and end times, packages with their days, hours and price.', 'Which services regular clients can request, how much notice, which days; your working days.']],
+  ['phone', 'everyday', 'Phone & notifications', 'Calendar, then Phone & notifications', ['Your two calendars: whether your phone is collecting Command’s calendar, and which of your own calendars Command reads.', 'Pop-up notifications on this device and which ones you want, with how long before a job.', 'The link that puts your jobs, shop and prep days into iPhone Calendar, with the steps.', 'Your iCloud calendars: busy times there close those dates in Command.']],
+  ['standing', 'everyday', 'Paid & booked', 'Paid & booked', ['Every client with anything live: their dates (requested, deposit owed, booked, done, lapsed) and their invoices.', 'Needs a look: paid with no date, unpaid, no invoice, doubles, each with a one-tap fix.', 'Send update: a ready-made message to copy, WhatsApp or email.', 'Tidied up for you: doubles it joined by itself.']],
+  ['preorders', 'everyday', 'Pre-orders', 'Pre-orders', ['Your order pages (Clean Dream, pop-ups) with their link, card or bank transfer, a private link, pause.', 'Collection places and times, closing time, box limit, Email everyone.', 'Orders by day with every named box and allergies: Mark paid (receipt shown first), Copy WhatsApp receipt, Mark collected.', 'Upcoming and Past orders; a kitchen count for pop-up nights.']],
+  ['clients', 'everyday', 'Clients', 'Clients', ['Everyone you’ve worked with, searchable; each card has contact details, notes and the Regular tick.', 'Their bookings and reviews in one place.', 'Contact: WhatsApp or email with your template message, and a menu PDF attached.', 'Import from a spreadsheet, Export.']],
+  ['tasks', 'everyday', 'To-dos', 'To-dos', ['Quick add with a day, a time and a priority (or none).', 'Grouped Overdue, Today, Tomorrow, each day, No date, in time order within each day.', 'Tick off, edit, link to an event.']],
+  ['finance', 'everyday', 'Finance overview', 'Finance', ['Money in, waiting, spent and profit at a glance.', 'Monthly view for the year, invoices awaiting payment, spend by category.', 'Tabs for Quotes, Invoices and Expenses; + Expense and + Invoice.']],
+  ['invoices', 'everyday', 'Invoices', 'Finance, then Invoices', ['Every invoice with its number, client, dates, total and status.', 'Search by client, number or any line item.', 'Confirm paid + receipt: you see the receipt first, then it sends; Export CSV.']],
+  ['invoice-editor', 'everyday', 'Invoice editor', 'Finance, open an invoice', ['Number, status, dates; client, booking, service, package, service day and time, more days on one invoice.', 'Lines: add a menu item or a saved charge, breaks such as DAY 1 and DAY 2, copy a line, drag to reorder, attach a grocery receipt.', 'Deposit or pay in full, deduct a deposit already paid, notes.', 'Save draft, Preview / print, Send to client (preview first), Duplicate, Delete.']],
+  ['quotes', 'everyday', 'Quotes', 'Finance, then Quotes', ['Quotes with the same lines, breaks and charges as invoices.', 'Send a link: your client approves or declines online.', 'Save & create invoice turns a quote into an invoice in one step.']],
+  ['expenses', 'everyday', 'Expenses', 'Finance, then Expenses', ['Everything you spend, by date and category, with the receipt attached.', 'Build an expense item by item from your price book, grouped by shop; the total adds itself up.', 'Link an expense to an event; Export CSV.']],
+  ['your-menu', 'everyday', 'Your simpler menu', 'The menu on the left', ['Today, Calendar, Paid & booked, Pre-orders, Clients, To-dos and Finance stay in view.', 'Everything else waits under More tools.', 'Change it in Settings, Appearance, Your menu.']],
+  ['examples', 'events', 'Worked example cards', 'Top of each tools page', ['A sample entry showing how to fill the page in, with a few tips.', '“Got it, remove” for one page, or “Hide all examples”.', 'Bring them back in Settings, Appearance.']],
+  ['guide', 'events', 'Guide', 'More tools, Guide', ['Every tool as a round bubble, grouped by what it’s for.', 'Tap one for what it does, why it helps, how to use it well and a chef’s tip.', 'Tools above your plan show a lock.']],
+  ['dashboard', 'events', 'Dashboard', 'More tools, Dashboard', ['Upcoming bookings, next tasks, orders in transit.', '“Use it or lose it” (stock near its date), running low, shopping lists.', 'Notes pinned from My Brain.']],
+  ['bookings', 'events', 'Bookings', 'More tools, Bookings', ['Every event, upcoming, past or all, with status, date, guests and price.', 'Date requests and deposits waiting, at the top.', 'New booking; List, Pipeline and Calendar views.']],
+  ['pipeline', 'events', 'Bookings pipeline', 'Bookings, then Pipeline', ['Four columns: enquiry, quoted, confirmed, in prep.', 'Each card shows what the client sent: date, guests, venue, budget, message.', 'One tap moves it on; Edit details opens it.']],
+  ['booking', 'events', 'One event', 'Bookings, open a booking', ['Everything for one event: details, the client card with Contact, the menu.', 'Getting ready: menu, shopping, prep tasks, route and packing with progress, and Start prep.', 'Menu builder: dishes with serves and price, sizes, from a saved menu or pulled in from an invoice; build a quote or invoice from it.', 'Tabs for Money, Shopping, Orders, Tasks, Route, Packing and Designs.']],
+  ['booking-money', 'events', 'Event: Money', 'One event, Money tab', ['This event’s invoices and quotes, paid and owed.', 'Upload an invoice made elsewhere as a PDF; a shortcut to your invoice app.', 'A new invoice or quote starts already linked to the event.']],
+  ['booking-shopping', 'events', 'Event: Shopping', 'One event, Shopping tab', ['This event’s shopping lists, grouped by shop and ticked as you buy.', 'A new list starts already linked to the event.']],
+  ['booking-orders', 'events', 'Event: Orders', 'One event, Orders tab', ['Supplier orders for this event: what’s coming, from whom, cost and status.']],
+  ['booking-tasks', 'events', 'Event: Tasks', 'One event, Tasks tab', ['Prep and service tasks for this event, with their days.']],
+  ['booking-route', 'events', 'Event: Route', 'One event, Route tab', ['The shopping run for this event: stops and addresses in order.', 'Build from shopping lists makes the stops from the shops on its lists; opens in Google Maps.']],
+  ['booking-packing', 'events', 'Event: Packing', 'One event, Packing tab', ['The van list for this event by category, ticked as you pack.']],
+  ['booking-designs', 'events', 'Event: Designs', 'One event, Designs tab', ['Table plans and layouts drawn for this event.']],
+  ['tastings', 'events', 'Tastings & consultations', 'More tools, Tastings', ['Tastings and consultation calls with the date, time, client and place.', 'Notes on what they tried and what was decided.']],
+  ['routes', 'events', 'Route planner', 'More tools, Routes', ['Prep-day runs: stops with addresses, what each is for, in order.', 'Add stops from a shopping list: its shops become stops, addresses from your suppliers.', 'Open the whole route in Google Maps.']],
+  ['team', 'events', 'Team', 'More tools, Team', ['Rota: shifts by day with who, when, where and their role.', 'Staff logins (they never see money), assignments, and a trail of who did what.']],
+  ['menus', 'kitchen', 'Menus', 'More tools, Menus', ['Set menus built from your dishes; each course can link a recipe sheet.', 'Menu type, price per head, more than one size (for example 32oz and 58oz).', 'A PDF attached to share; live or archived. Menu names appear in the booking form.']],
+  ['recipes', 'kitchen', 'Recipe master sheets', 'More tools, Recipes', ['Every recipe with photo, ingredients, method, yield, allergens and cost.', 'Filter by course: canapé, starter, main, side, dessert, sauce and more.', 'Feeds the allergen matrix and your menus.']],
+  ['allergens', 'kitchen', 'Allergen matrix', 'More tools, Allergens', ['Your dishes against the 14 allergens, ticked from your recipe sheets.', 'Print or save as an A4 landscape PDF for the table, with the FSA allergy statement.', 'Download as CSV.']],
+  ['inventory', 'kitchen', 'Inventory', 'More tools, Inventory', ['Stock with quantity, unit, supplier, cost and use-by date.', 'Expiring and Low stock filters; plus and minus to adjust.', 'Pull items in from your price book.']],
+  ['shopping', 'kitchen', 'Shopping lists', 'More tools, Shopping', ['Lists for an event or the week, items grouped by shop (your suppliers).', 'Big tick boxes on phone, drag to reorder, edit an item, add from your price book.', 'Shopping for: your active bookings at the top, one tap to start their list.']],
+  ['orders', 'kitchen', 'Online orders', 'More tools, Orders', ['Deliveries you’re waiting for: what’s in it, supplier, cost, tracking link, event.', 'Active, done or all.']],
+  ['suppliers', 'kitchen', 'Supplier price book', 'More tools, Suppliers', ['Each supplier with contact details and address.', 'Price book: item, pack size, price, last checked; edit in place, copy, A to Z.', 'Feeds shopping lists, expenses, inventory, orders and routes.']],
+  ['packing', 'kitchen', 'Packing checklists', 'More tools, Packing', ['Checklists by category, ticked as you pack, drag to reorder.', 'Stand-alone or linked to an event.']],
+  ['reviews', 'business', 'Reviews', 'More tools, Reviews', ['Reviews left on your website wait here for your approval.', 'Approve to show one on your site, feature it on your home page, hide or delete.', 'Reviews added on a client’s card live here too.']],
+  ['designs', 'business', 'Design studio', 'More tools, Designs', ['Draw table plans, station layouts and labels.', 'Link a design to an event.']],
+  ['ideas', 'business', 'My Brain', 'More tools, My Brain', ['Catch ideas, dishes and notes the moment they come.', 'Pin the important ones to the Dashboard.']],
+  ['support', 'business', 'Help & FAQs', 'Help & FAQs, bottom of the menu', ['Every question answered in plain words.', 'Ask Mise, or send a message straight to support.']],
+  ['settings-profile', 'settings', 'Profile', 'Settings', ['Your name, email, phone, business name and photo.']],
+  ['settings-business', 'settings', 'Business', 'Settings, Business', ['Logo, description, the services you offer (they fill the event type list), business email, social links, gallery.', 'Contacting clients: WhatsApp or email, and your message template.', 'Ask to be featured on the Creatiste Command website.']],
+  ['settings-invoices', 'settings', 'Invoices', 'Settings, Invoices', ['Brand colour and number format (for example 23200626) with a live preview.', 'Bank details and a pay-online link, default deposit and notes, footer line, tax label.', 'Saved charges such as delivery per mile; receipt wording for email and WhatsApp, with samples.']],
+  ['settings-security', 'settings', 'Security', 'Settings, Security', ['Change your password.']],
+  ['settings-appearance', 'settings', 'Appearance', 'Settings, Appearance', ['Dark (signature) or light theme.', 'Your menu: which tools stay in view; Show everything or Keep it simple.', 'Bring the worked examples back.']],
+  ['settings-membership', 'settings', 'Membership', 'Settings, Membership', ['Your plan and status; switch plan.', 'Cancelling offers a smaller plan first.']],
+  ['settings-integrations', 'settings', 'App & integrations', 'Settings, App & integrations', ['Install Command as an app that also works offline.', 'Phone notifications, the calendar link for your phone, export your data as CSV.', 'Mise and email status, your public enquiry form link.']],
+  ['settings-recycle', 'settings', 'Recently deleted', 'Settings, Recently deleted', ['Anything deleted in the last 30 days, ready to restore.']],
+  ['settings-about', 'settings', 'Version', 'Settings, Version', ['What changed in each version.']],
+  ['admin', 'admin', 'Admin overview', 'Admin', ['Chefs by status and recent payments.', 'Download a full backup of the database, or restore one.']],
+  ['admin-chefs', 'admin', 'Chefs', 'Admin, Chefs', ['Every chef account with plan and status.', 'Open one to change plan or status, make it complimentary, reset the password or delete it.']],
+  ['admin-onboarding', 'admin', 'Onboarding calls', 'Admin, Onboarding', ['Your calendar of onboarding calls; block out slots, days off and holidays.', 'Complete a call to start the chef’s free trial; notes, transcript and an AI summary.']],
+  ['admin-founders', 'admin', 'Founders', 'Admin, Founders', ['Seats, the lifetime rate and the secret invite link.', 'Close or reopen the programme; members and their check-in answers.']],
+  ['admin-payments', 'admin', 'Payments', 'Admin, Payments', ['Every subscription payment received.']],
+  ['admin-support', 'admin', 'Support messages', 'Admin, Support', ['Messages chefs send from Help & FAQs.']],
+  ['admin-showcase', 'admin', 'Showcase', 'Admin, Showcase', ['Approve which chefs’ logos and testimonials appear on the Command website.']],
+  ['admin-pricing', 'admin', 'Pricing', 'Admin, Pricing', ['Plans, monthly prices, onboarding fees, trial length and what each plan includes.']],
+  ['landing', 'public', 'Command website', 'creatistecommand.onrender.com', ['The public home page: the one-minute intro film, “Have you ever…”, every feature.', 'Plan comparison and prices, featured chefs, how joining works.']],
+  ['faq', 'public', 'Public FAQ', 'The website’s FAQs page', ['Answers for people deciding whether to sign up.']],
+  ['terms', 'public', 'Terms of service', 'The website’s Terms page', ['Plain-English terms, including the food safety and allergen note.']],
+  ['privacy', 'public', 'Privacy policy', 'The website’s Privacy page', ['What’s collected, who processes it, and people’s rights.']],
+  ['login', 'public', 'Log in', 'The website’s Log in page', ['Email and password with show and hide; Forgot password.']],
+  ['register', 'public', 'Create an account', 'The website’s sign-up page', ['Choose a plan and agree to the terms; a video onboarding call comes next.']],
+  ['forgot', 'public', 'Forgot password', 'From Log in', ['Sends a reset link by email.']],
+  ['founders-invite', 'public', 'Founders invite', 'The secret invite link', ['The page founding members join from: perks, seats left, the lifetime rate.']],
+  ['onboarding', 'public', 'Book your onboarding call', 'Straight after signing up', ['A new chef picks a time for their video call; the workspace opens once it’s done.']],
+  ['public-invoice', 'public', 'Invoice, as your client sees it', 'The link you send', ['Your logo and colour, the lines, total, deposit and balance, bank details.', 'Print or save as PDF.']],
+  ['public-receipt', 'public', 'Receipt', 'The link in a receipt email', ['The “paid in full” document your client keeps.']],
+  ['public-quote', 'public', 'Quote, as your client sees it', 'The link you send', ['Same layout as the invoice, with Approve and Decline.']],
+  ['preorder-receipt', 'public', 'Pre-order receipt', 'The link in a paid order’s email', ['What a Clean Dream customer keeps: every box, the total, where to collect.']],
+  ['enquiry-form', 'public', 'Enquiry form', 'Your public enquiry link', ['The form behind your enquiry link; each one lands in Bookings as an enquiry.']],
+];
+const TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>';
+const $ = (s) => document.querySelector(s);
+const byId = {};
+SCREENS.forEach((s, i) => { byId[s[0]] = { id: s[0], sec: s[1], title: s[2], where: s[3], pts: s[4], i, phone: !!DIMS[s[0] + '-m'], view: 'd' }; });
+const marks = {};
+const state = { sec: 'all', q: '' };
+let db = null, readOnly = false, open = null, lastFocus = null;
+
+const chips = $('#chips');
+const chipDefs = [['all', 'All']].concat(SECTIONS.map((s) => [s[0], s[1].replace('Your everyday screens', 'Everyday').replace('Running events', 'Events').replace('Platform admin', 'Admin').replace('What clients and visitors see', 'Clients & visitors')]), [['kept', 'Marked to keep']]);
+chips.innerHTML = chipDefs.map(([k, l]) => `<button class="chip" type="button" data-k="${k}" aria-pressed="${k === 'all'}">${l}${k === 'kept' ? ' <b id="chipKept">0</b>' : ''}</button>`).join('');
+
+const list = $('#list');
+list.innerHTML = SECTIONS.map(([k, name, line]) => `<section id="sec-${k}" data-sec="${k}"><div class="sechead"><h2>${name}</h2><p>${line}</p></div><div class="grid">${SCREENS.filter((s) => s[1] === k).map((s) => cardHtml(byId[s[0]])).join('')}</div></section>`).join('');
+$('#nScreens').textContent = SCREENS.length;
+$('#nPhone').textContent = SCREENS.filter((s) => byId[s[0]].phone).length;
+
+function cardHtml(s) {
+  const d = DIMS[s.id + '-d'] || [1280, 900];
+  return `<article class="card" id="s-${s.id}" data-id="${s.id}">
+    <button class="shot" type="button" aria-label="See all of ${s.title}"><img alt="${s.title}" loading="lazy" decoding="async" width="${d[0]}" height="${d[1]}" src="shots/${s.id}-d.webp"><span class="see">See the whole screen</span></button>
+    <div class="cap"><h3>${s.title}</h3><p class="where">${s.where}</p><ul>${s.pts.map((p) => `<li>${p}</li>`).join('')}</ul>
+      <div class="ctl">${s.phone ? '<div class="seg" role="group" aria-label="Screen size"><button type="button" data-v="d" aria-pressed="true">Desktop</button><button type="button" data-v="m" aria-pressed="false">Phone</button></div>' : ''}
+        <button class="keep" type="button" aria-pressed="false">${TICK}<span>Keep this</span></button></div>
+      <label class="notewrap" hidden><span>What must carry over? (optional)</span><textarea rows="2" id="note-${s.id}"></textarea></label>
+    </div></article>`;
+}
+
+function shotSrc(s, v) { return `shots/${s.id}-${v}.webp`; }
+function setView(id, v) {
+  const s = byId[id];
+  if (v === 'm' && !s.phone) return;
+  s.view = v;
+  const c = document.getElementById('s-' + id);
+  const sh = c.querySelector('.shot'), img = sh.querySelector('img'), dm = DIMS[id + '-' + v];
+  sh.classList.toggle('m', v === 'm');
+  img.width = dm[0]; img.height = dm[1]; img.src = shotSrc(s, v);
+  c.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+  if (open === id) paintViewer();
+}
+
+function paint(id) {
+  const m = marks[id] || {}, kept = !!m.keep;
+  const c = document.getElementById('s-' + id);
+  if (c) {
+    c.classList.toggle('kept', kept);
+    const k = c.querySelector('.keep');
+    k.setAttribute('aria-pressed', String(kept));
+    k.querySelector('span').textContent = kept ? 'Keeping this' : 'Keep this';
+    k.disabled = readOnly;
+    const ta = c.querySelector('textarea');
+    c.querySelector('.notewrap').hidden = !(kept || (m.note || '').trim());
+    if (document.activeElement !== ta) ta.value = m.note || '';
+    ta.disabled = readOnly;
+  }
+  if (open === id) paintKeep();
+}
+function count() {
+  const n = SCREENS.filter((s) => marks[s[0]] && marks[s[0]].keep).length;
+  $('#nKept').textContent = n; $('#chipKept').textContent = n;
+  if (state.sec === 'kept') apply();
+}
+
+function apply() {
+  const q = state.q.trim().toLowerCase();
+  let shown = 0;
+  SECTIONS.forEach(([k]) => {
+    const sec = document.getElementById('sec-' + k);
+    let n = 0;
+    sec.querySelectorAll('.card').forEach((c) => {
+      const s = byId[c.dataset.id];
+      const okSec = state.sec === 'all' || state.sec === s.sec || (state.sec === 'kept' && marks[s.id] && marks[s.id].keep);
+      const okQ = !q || (s.title + ' ' + s.where + ' ' + s.pts.join(' ') + ' ' + ((marks[s.id] || {}).note || '')).toLowerCase().includes(q);
+      c.hidden = !(okSec && okQ);
+      if (!c.hidden) n++;
+    });
+    sec.hidden = n === 0; shown += n;
+  });
+  const e = $('#empty');
+  e.hidden = shown > 0;
+  e.textContent = state.sec === 'kept' && !q ? 'Nothing marked to keep yet. Press Keep this under any screen.' : 'No screen matches that. Try another word, or clear the search.';
+}
+function visibleIds() { return [...list.querySelectorAll('.card')].filter((c) => !c.hidden && !c.closest('section').hidden).map((c) => c.dataset.id); }
+
+chips.addEventListener('click', (e) => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  state.sec = b.dataset.k;
+  chips.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  apply();
+  const top = $('.bar').getBoundingClientRect().top + window.scrollY;
+  if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
+});
+const qi = $('#q'), qc = $('#qClear');
+qi.addEventListener('input', () => { state.q = qi.value; qc.hidden = !qi.value; apply(); });
+qi.addEventListener('keydown', (e) => { if (e.key === 'Escape' && qi.value) { e.stopPropagation(); qi.value = ''; qi.dispatchEvent(new Event('input')); } });
+qc.addEventListener('click', () => { qi.value = ''; qi.dispatchEvent(new Event('input')); qi.focus(); });
+
+list.addEventListener('click', (e) => {
+  const c = e.target.closest('.card'); if (!c) return;
+  const id = c.dataset.id;
+  if (e.target.closest('.shot')) { lastFocus = e.target.closest('.shot'); showViewer(id); return; }
+  const v = e.target.closest('.seg button'); if (v) { setView(id, v.dataset.v); return; }
+  if (e.target.closest('.keep')) toggleKeep(id);
+});
+list.addEventListener('input', (e) => { const ta = e.target.closest('textarea'); if (ta) editNote(ta.closest('.card').dataset.id, ta.value); });
+list.addEventListener('focusout', (e) => { const ta = e.target.closest('textarea'); if (ta) flush(ta.closest('.card').dataset.id); });
+
+/* ---- marks: one shared document per screen, keep/<screen id> ---- */
+const timers = {}, busy = {}, again = {};
+function setStatus(t) { $('#status').textContent = t; }
+function toggleKeep(id) {
+  if (!db || readOnly) return;
+  const m = Object.assign({ keep: false, note: '' }, marks[id]);
+  m.keep = !m.keep; marks[id] = m;
+  paint(id); count(); save(id);
+}
+function editNote(id, value) {
+  if (!db || readOnly) return;
+  marks[id] = Object.assign({ keep: false, note: '' }, marks[id], { note: value });
+  const other = open === id ? document.getElementById('note-' + id) : $('#vNote');
+  if (open === id && other !== document.activeElement) other.value = value;
+  clearTimeout(timers[id]);
+  timers[id] = setTimeout(() => { timers[id] = 0; save(id); }, 900);
+}
+function flush(id) { if (timers[id]) { clearTimeout(timers[id]); timers[id] = 0; save(id); } }
+async function save(id) {
+  if (busy[id]) { again[id] = true; return; }
+  busy[id] = true;
+  let tries = 0;
+  do {
+    again[id] = false;
+    const m = marks[id] || {};
+    try {
+      await db.collection('keep').doc(id).set({ keep: !!m.keep, note: String(m.note || '').slice(0, 3000), at: new Date().toISOString() });
+      setStatus(okLine());
+    } catch (err) {
+      const code = err && err.code;
+      if (code === 'invalid_argument' || code === 'not_granted' || code === 'revoked') { goReadOnly(); break; }
+      if (code === 'quota_exceeded') { setStatus('Your marks are full. Shorten or clear some notes to save more.'); break; }
+      if (code === 'unavailable' && tries++ < 1) { await new Promise((r) => setTimeout(r, 700 + Math.random() * 900)); again[id] = true; continue; }
+      setStatus('That mark didn’t save. Try it again in a moment.');
+    }
+  } while (again[id]);
+  busy[id] = false;
+}
+function okLine() { return 'Your marks save as you go, and I’ll read them before I build each part.'; }
+function goReadOnly() {
+  readOnly = true;
+  setStatus('You can see the marks here but not change them.');
+  SCREENS.forEach((s) => paint(s[0]));
+}
+
+async function startDb() {
+  const use = window.claude && window.claude.use;
+  db = use ? await window.claude.use('db').catch(() => null) : null;
+  if (!db) { document.body.classList.add('nodb'); setStatus('Sign in to claude.ai to mark the screens you want to keep.'); return; }
+  let settled = false;
+  const slow = setTimeout(() => { if (!settled) setStatus('Your marks can’t be reached yet. You can still look through every screen.'); }, 10000);
+  db.collection('keep').onSnapshot((snap) => {
+    snap.docs.forEach((d) => {
+      if (!byId[d.id]) return;
+      const v = d.data() || {}, local = marks[d.id];
+      const editing = timers[d.id] || busy[d.id] || document.activeElement === document.getElementById('note-' + d.id) || (open === d.id && document.activeElement === $('#vNote'));
+      marks[d.id] = { keep: !!v.keep, note: editing && local ? local.note : String(v.note || '') };
+    });
+    SCREENS.forEach((s) => paint(s[0]));
+    count();
+    if (!snap.metadata.fromCache && !settled) { settled = true; clearTimeout(slow); setStatus(okLine()); }
+  }, () => { settled = true; clearTimeout(slow); setStatus('Your marks can’t be reached right now. Every screen is still here to look through.'); });
+}
+
+/* ---- the whole-screen viewer ---- */
+const viewer = $('#viewer');
+function showViewer(id) {
+  open = id; viewer.hidden = false; document.body.style.overflow = 'hidden';
+  paintViewer();
+  try { history.replaceState(null, '', '#' + id); } catch (e) {}
+  $('#vClose').focus();
+}
+function closeViewer() {
+  if (!open) return;
+  const id = open; open = null; viewer.hidden = true; document.body.style.overflow = '';
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  const back = lastFocus && document.contains(lastFocus) ? lastFocus : document.querySelector('#s-' + id + ' .shot');
+  if (back) back.focus();
+}
+function paintViewer() {
+  const s = byId[open];
+  $('#vTitle').textContent = s.title;
+  $('#vWhere').textContent = 'Found at: ' + s.where;
+  $('#vPts').innerHTML = s.pts.map((p) => `<li>${p}</li>`).join('');
+  const pic = $('#vPic'), dm = DIMS[s.id + '-' + s.view];
+  $('#vImg').classList.toggle('m', s.view === 'm');
+  pic.alt = s.title + (s.view === 'm' ? ' on a phone' : ''); pic.width = dm[0]; pic.height = dm[1]; pic.src = shotSrc(s, s.view);
+  $('#vImg').scrollTop = 0;
+  $('#vSeg').hidden = !s.phone;
+  $('#vSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === s.view)));
+  const ids = visibleIds(), at = ids.indexOf(s.id), all = at < 0 ? SCREENS.map((x) => x[0]) : ids, pos = all.indexOf(s.id);
+  $('#vPos').textContent = (pos + 1) + ' of ' + all.length;
+  $('#vPrev').disabled = pos <= 0; $('#vNext').disabled = pos >= all.length - 1;
+  paintKeep();
+}
+function paintKeep() {
+  const m = marks[open] || {}, kept = !!m.keep, k = $('#vKeep'), ta = $('#vNote');
+  k.setAttribute('aria-pressed', String(kept)); k.innerHTML = TICK + `<span>${kept ? 'Keeping this' : 'Keep this'}</span>`; k.disabled = readOnly;
+  $('#vNoteWrap').hidden = !(kept || (m.note || '').trim());
+  if (document.activeElement !== ta) ta.value = m.note || '';
+  ta.disabled = readOnly;
+}
+function step(d) {
+  const ids = visibleIds(), all = ids.includes(open) ? ids : SCREENS.map((x) => x[0]), pos = all.indexOf(open) + d;
+  if (pos < 0 || pos >= all.length) return;
+  flush(open); open = all[pos]; paintViewer();
+  try { history.replaceState(null, '', '#' + open); } catch (e) {}
+}
+$('#vClose').addEventListener('click', closeViewer);
+$('#vPrev').addEventListener('click', () => step(-1));
+$('#vNext').addEventListener('click', () => step(1));
+$('#vSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setView(open, b.dataset.v); });
+$('#vKeep').addEventListener('click', () => toggleKeep(open));
+$('#vNote').addEventListener('input', (e) => { editNote(open, e.target.value); paint(open); });
+$('#vNote').addEventListener('blur', () => flush(open));
+document.addEventListener('keydown', (e) => {
+  if (!open) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeViewer(); return; }
+  if (e.target.closest && e.target.closest('textarea,input')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+function fromHash() { const h = decodeURIComponent(location.hash.slice(1)); if (byId[h] && open !== h) showViewer(h); else if (!byId[h] && open) closeViewer(); }
+window.addEventListener('hashchange', fromHash);
+
+apply();
+fromHash();
+startDb();
+}
+</script>
+</body></html>

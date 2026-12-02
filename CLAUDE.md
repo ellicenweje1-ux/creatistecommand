@@ -138,6 +138,8 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` (**merge t
 29. ✅ **Diary colour code** (paid / not paid yet / pre-orders / shop / prep / cook & other / date requests / to-dos / blocked).
 30. ✅ **Colours mirrored on iPhone**: one coloured calendar per colour + a one-tap iPhone profile that adds them all.
 31. ✅ **× on every search box** (clears in one tap; Escape too). Existing invoices proven untouched (drill below).
+32. ✅ **A reference of the platform as it is live today** ("keep a sample version of my current platform… in case there's anything I've
+    missed"): every screen photographed + described, with a Keep mark per screen. See the follow-on under the 2 Dec session.
 
 ## Latest session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
 - **Her words:** "My cook days shop days etc always change. I like how my existing invoices features are set up please keep all
@@ -225,6 +227,30 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` (**merge t
   Then merge. Set her usual days once under Calendar → Your services (e.g. Batchfully: shop the day before, prep on the day) so the
   suggestions start right; each invoice can still change them. iPhone: Calendar → Phone & notifications → "Add them all to my iPhone"
   in Safari, then delete the old single Command calendar.
+- **No version bump** (standing rule).
+
+### Follow-on (same 2 Dec session — THE CLASSIC REFERENCE: every live screen kept, with Keep marks)
+- **Her ask:** "Can you keep a sample version of my current platform so I have a reference in case there's anything I've missed I want to
+  keep or go back to in my new version".
+- **The code = commit `176582b`** (`main`, 28 Nov, the live deploy on 2 Dec). It's in the history of `main` and of this branch, so it
+  can't be lost; run it beside anything with `git worktree add ../command-classic 176582b`, bring a file back with
+  `git checkout 176582b -- <path>`. A local tag `classic-2026-12-02` was made but **the push was refused (403: this session may push only
+  its own branch)**; not retried. Ellice can make a permanent named copy herself: GitHub → Releases → Draft a new release → tag
+  `classic-2026-12-02`, target `main`, before the next merge.
+- **The browsable reference = artifact "Command Classic Reference"** https://claude.ai/artifact/T2aahypEuEjSAzLVBetfBZ (private to her;
+  copy in `docs/reference/command-classic-2026-12-02/`: `index.html` works offline, `README.md` lists all 75 screens with what each does,
+  `shots/` = 75 desktop + 24 phone WebP). Sections: everyday (her 7 menu items + their windows), running events (More tools), kitchen,
+  business, settings, platform admin, what clients and visitors see. Each screen: picture (tap = whole screen, Desktop/Phone), where it
+  lives, what it does, **Keep this** + an optional note.
+- **⚠️ BEFORE BUILDING ANY PART OF THE NEW VERSION, read her marks:** ArtifactData `list` on that URL, collection `keep` (doc id = screen
+  id, `{keep, note, at}`; empty when published). The page uses the `db` capability with default rules (she writes; view-only people see).
+  The wake subscription failed to register, so nothing notifies this session when she marks: read them when the build starts.
+- **How it was made:** `scripts/reference_setup.py` (fresh DB through the API with the 176582b code: the demo chef + her services from
+  `OWNER_PRESET`, invoices INV-2026-001..005 incl. a DAY 1/DAY 2 draft, a date request, pre-orders, a review, a pending chef for the
+  onboarding screen) and `scripts/reference_capture.js` (Playwright, 1280 wide + 390 phone, en-GB dates, example cards shown only on the
+  first screen). Not in the pictures: the 2 Dec work (not live yet), Mise (needs the AI key), the catering site. Harness notes: a fresh DB
+  only mints tokens on the second boot; the system python's PIL is broken here (use `backend/.venv/bin/python` for Pillow); the
+  onboarding slots API returns `{days:[{date,times}]}`; invoices made through the API have no number unless you set one.
 - **No version bump** (standing rule).
 
 ## Previous session (2026-11-30 — THE REDESIGN BRIEF: modular, site-linked Command; clickable prototype for approval)
