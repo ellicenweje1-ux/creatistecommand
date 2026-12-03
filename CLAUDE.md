@@ -127,15 +127,15 @@ All built + verified this wave (branch `claude/optimistic-meitner-yqvl2l`) — *
     (house pattern). See the wave notes below for the env vars + the iOS "add to Home Screen" caveat.
 
 ### Fourth batch (2026-11-30) — THE REDESIGN BRIEF (supersedes piecemeal fixes)
-26. 🛠️ **Rebuild Command as a modular, site-linked platform** — **BUILT on 3 Dec 2026 as "the new Command", a switchable
-    version on the same data** (branch `claude/creative-platform-scan-03hsi4`, NOT merged: merge on her word). See the 3 Dec
+26. ✅ **Rebuild Command as a modular, site-linked platform** — **BUILT on 3 Dec 2026 as "the new Command", a switchable
+    version on the same data, and MERGED to `main` the same day on her word ("Merge")**. See the 3 Dec
     session below. (Her 2 Dec reply asked for changes to the classic UI first, items 27–31; on 3 Dec she made clear the
     "new version" she meant is the prototype itself.)
 
 ### Sixth batch (2026-12-03) — "I meant the version you showed me… where I can select my features and everything is new"
-33. 🛠️ **The new Command built** (the 30 Nov prototype for real, switchable, same data): setup (link website → choose tools), Today with
+33. ✅ **The new Command built** (the 30 Nov prototype for real, switchable, same data): setup (link website → choose tools), Today with
     cook day + jot pad, Enquiries inbox, Diary, Clients with date requests, one Job page, cook day, Money, More, Your tools, Your website.
-    Verified; **on the branch, waiting for her word to merge.** See the 3 Dec session.
+    Verified and **merged to `main` on 3 Dec 2026 ("Merge")**. See the 3 Dec session.
 
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
@@ -217,6 +217,9 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   arrow; another chef stays classic with no card. Light theme checked by screenshot.
 - **For Ellice:** after the merge (her word), Today shows "Try the new Command": tap it, link the website, keep or change the tools, Open my
   Command. On the phone, if the old page still shows: close the app fully and open it again (twice), see the 2 Dec cache note.
+  One setting to change once: Batchfully Made's Prep step → the delivery day (her cook morning), under More → Your services.
+- **MERGED to `main` on 3 Dec 2026 ("Merge")**, a fast-forward of the branch (main had not moved since 659d68e). Pre-merge: `npm run build`
+  clean, the backend loads, the drills above (existing invoices as the live code leaves them, upgrade drill 22/22) and the e2e 76/76.
 - **Not built yet / next:** reading any website's menu automatically; tools don't change the public website (switching "Date requests" off
   only hides them in Command); no FAB "new" button; the classic Bookings list/BookingDetail tabs (Orders, Packing, Designs per booking) are not
   in the Job page yet (Packing lists and others open from More).
