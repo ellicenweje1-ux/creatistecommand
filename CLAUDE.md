@@ -146,8 +146,8 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
     thing for two jobs = one line, one route, works with no signal.
 
 ### Eighth batch (2026-12-03, evening) — "It's not letting me click to make a list for Patricia. I've selected the cook and prep day in the invoice and isn't reflecting here"
-Built + verified on branch `claude/creative-platform-scan-03hsi4`, **NOT merged yet (merge on her word)**. See the second follow-on under the 3 Dec session.
-36. 🛠️ **An invoice's picked days always reach the Diary, or the invoice says why**: no client = a yellow note + "+ Add a new client" in the
+Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 3 Dec 2026 ("Merge")**. See the second follow-on under the 3 Dec session.
+36. ✅ **An invoice's picked days always reach the Diary, or the invoice says why**: no client = a yellow note + "+ Add a new client" in the
     Client box; after saving, "In your Diary: Event Mon 7 Dec · Prep Sat 5 Dec · Cook Sun 6 Dec" (or what's missing); two invoices on one job
     and days picked weeks ahead both work now; a day of your own like "Cook" gets a List button with the job's prep list.
 
@@ -344,6 +344,8 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   data dated from today drifts into fixed-date tests: pick entries by name, not `.first()`.
 - **For Ellice:** after the merge, open Patricia's invoice (Money), choose Patricia in Client (or "+ Add a new client"), Save: it says "In your
   Diary: …" and Today shows her Prep and Cook days with a List button. If it says something is missing, it says what.
+- **MERGED to `main` on 3 Dec 2026 ("Merge")**, a fast-forward of the branch (main had not moved since 7b9e37c). Pre-merge: `npm run build`
+  clean, the backend loads, the suites above.
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
