@@ -127,9 +127,15 @@ All built + verified this wave (branch `claude/optimistic-meitner-yqvl2l`) — *
     (house pattern). See the wave notes below for the env vars + the iOS "add to Home Screen" caveat.
 
 ### Fourth batch (2026-11-30) — THE REDESIGN BRIEF (supersedes piecemeal fixes)
-26. 🛠️ **Rebuild Command as a modular, site-linked platform** — prototype delivered; the full rebuild is NOT started.
-    See the 2026-11-30 session below. Her reply (2 Dec) asked for specific changes to the CURRENT UI instead (items
-    27–31), so those were built; the wider rebuild still waits for her.
+26. 🛠️ **Rebuild Command as a modular, site-linked platform** — **BUILT on 3 Dec 2026 as "the new Command", a switchable
+    version on the same data** (branch `claude/creative-platform-scan-03hsi4`, NOT merged: merge on her word). See the 3 Dec
+    session below. (Her 2 Dec reply asked for changes to the classic UI first, items 27–31; on 3 Dec she made clear the
+    "new version" she meant is the prototype itself.)
+
+### Sixth batch (2026-12-03) — "I meant the version you showed me… where I can select my features and everything is new"
+33. 🛠️ **The new Command built** (the 30 Nov prototype for real, switchable, same data): setup (link website → choose tools), Today with
+    cook day + jot pad, Enquiries inbox, Diary, Clients with date requests, one Job page, cook day, Money, More, Your tools, Your website.
+    Verified; **on the branch, waiting for her word to merge.** See the 3 Dec session.
 
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
@@ -141,7 +147,82 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
 32. ✅ **A reference of the platform as it is live today** ("keep a sample version of my current platform… in case there's anything I've
     missed"): every screen photographed + described, with a Keep mark per screen. See the follow-on under the 2 Dec session.
 
-## Latest session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
+## Latest session (2026-12-03 — THE NEW COMMAND: the approved prototype built for real, switchable, same data)
+- **Her words:** after the 2 Dec merge she kept saying "Still old", then: "But I meant to have the version you showed me in a sample
+  version. Where I can select my features etc and everything is new." = she expected the 30 Nov redesign prototype (link your website →
+  choose your tools → five places → one Job page → cook day), not the classic screens with the 2 Dec additions. **Built today**, as a
+  version she switches to (and back) with all her real data. Her Keep marks on the reference artifact were read first: none set.
+- **Switch:** additive **`users.modules` JSON** (NULL = classic, every account until its owner opts in): `{mode: new|classic, on: [tool
+  keys], preset, setup_done, site: {url, read, linked}}`. In the model + the single `users` key of `ensure_columns`; `PUT /auth/me`
+  `{modules}` (owner only, cleaned by `nextapp.clean_modules`: unknown keys dropped, core places never stored); `enriched_user` overlays
+  `modules` from the owner (staff follow). Frontend: `App.jsx AppFrame` renders `next/Shell.jsx` or the classic `AppShell`; `ByMode`
+  swaps route elements (index → `next/Today`, clients → `next/Clients`, diary → `next/Diary`, money → `next/Money`; in new mode
+  `/app/calendar?job=` → `/app/job/:id`, `?tab=services|phone` → `/app/services|phone`, `/app/bookings` → Enquiries, `/app/bookings/:id` →
+  the Job page). **Way in:** a gold "Try the new Command" card on the classic Today, **shown on the platform owner's account only**
+  (`role admin`; to offer it to every chef, drop that check in `pages/Today.jsx NewCommandCard`) → **`/setup`** (full screen: intro → 1 ·
+  Link your website → 2 · Choose your tools → Open my Command). Back: More → Your tools → "Go back to the classic Command"; the classic card
+  then reads "Switch back to the new Command" (one tap, no setup again).
+- **Tools (`frontend/src/next/modules.js`, keys mirrored in `nextapp.CORE/TOOLS`):** 4 always on (Today, Enquiries, Diary, Clients) + 28
+  switchable in 4 groups (Get booked / Get paid / Get ready / Run the business), incl. Paid & booked, To-dos and Menus beyond the prototype's
+  list. `toolOn(user, k)` gates nav, More, Today cards, Job sections, Diary steps; plan-locked and owner-only tools respect the plan/staff.
+  Presets: **The Creatiste Catering (her account only)**, Private chef, Caterer, Meal prep, Bakery & cakes, Pop-ups. `toolPages()` = one
+  entry per page (invoices → "Money"; phone calendar + notifications → one "Phone & notifications").
+- **Backend `routers/nextapp.py` (prefix `/api/next`):** `enquiries` (website enquiries = bookings whose notes carry "received via the
+  public enquiry form", plus enquiry-status bookings and any with `enquiry_state`; `parse_enquiry` reads back the lane, service, budget, the
+  customer's own message and every "Key: value" answer the catering site puts in the notes), `PATCH enquiries/{id}` {state: new|replied|
+  invoiced|booked|closed} (closed = "Not for us" → cancelled, reopen restores), `POST enquiries/{id}/hold` and `POST holds` (Hold a date:
+  without a deposit → `quoted` = pencilled; with one → `date_hold` + `awaiting_deposit` + confirmed, exactly like an accepted website
+  request, and `email:true` sends `holds.confirm_emails`), `today` (snapshot + new enquiries, requests, deposits owed, owed invoices, cook
+  summary, jots, ticks), `diary?from&to` (calendar_days + ticks + cook days + requests), `clients`, `clients/{id}` (requests, held dates
+  incl. lapsed, jobs with pay state, invoices, enquiries), `jobs/{id}` (job_detail + menu lines from the invoice + its shopping list + page),
+  `PATCH jobs/{id}/page` {prep, memo, ticks}, `POST jobs/{id}/tick`, `jobs/{id}/suggest` (shop: ingredients of recipes whose title
+  matches a dish on the invoice, "bought before" from past lists with their shop, the price book with its supplier; prep: earlier jobs of the
+  same service, then "Every job" defaults), `cook/{day}` GET/PUT, `cook-days`, `money`, `site`, `POST site/read`, `POST site/menu`,
+  `upcoming-jobs`, `badges`. New additive **`bookings.enquiry_state`** (single `bookings` key) and new tables **`jots`** (crud at
+  `/api/jots`), **`job_pages`** (prep list, memo, ticks per job: kept OUT of `job_plan` so the jobs engine is untouched), **`cook_days`**
+  (ticks/edits/extra lines/packed per day); all three in the admin purge cascade. Step tick key = `"<kind>|<step name>|<day>"`; a batch
+  (category `delivered`) job's prep step reads **"Cook"** on Today/Diary/Job (display only, key unchanged).
+- **Cook day:** jobs of category `delivered`, status confirmed+, whose prep/Cook session is that day (no step → the job day).
+  `frontend/src/next/cookplan.js` writes the running order from the invoices (her V2 note's stages: 5:30 wash & set up, starches/roasting,
+  mac & veg, bases counted, mince & seafood merged "Cook mince & prawns", 7:30 proteins counted "1 small + 1 large", 9:00 pack up; a table
+  for her dishes + keyword fallback) and pack lists in her S/L shorthand ("S + L Skinless jerk thigh", "S Mac"). Ticks, edits, added lines
+  and "10.30" times are saved per day. It sits at the top of Today on a cook day; Diary marks cook days with a knife.
+- **Your website:** her site (`OWNER_SITE` thecreatistecatering.com, owner account only) is "read" into ONE saved Menu (`menu_type` "From
+  your website", 37 dishes with 32/58oz and 17/23oz foil-pack sizes) from **`OWNER_SITE_MENU` in nextapp.py: KEEP IT IN STEP with
+  `BATCHFULLY_LIST` in `site/src/content/site.js`** (Read again refreshes it). Other chefs paste a price list (one dish a line, "£9 / £15" =
+  two sizes, a line with no price = a heading). The 2 Dec invoice type-ahead already suggests saved menus with sizes, so linking makes the
+  price list suggest as she types; the menu switch sets it inactive and `menulines.fetchMenuItems` skips ONLY that inactive website menu.
+  The other five parts are real connections shown with live counts (enquiries, services, requestable services, order pages, reviews).
+  Reading any website's menu by itself is NOT built (said on the page).
+- **Screens (`frontend/src/next/`):** `kit.jsx` (the prototype's look on the theme tokens: H1/Box/TapBox/Item/Tick/Switch/Chip/Tag/Btn/Sheet,
+  date helpers), `Shell.jsx` (phone: brand on the five places, back arrow + title elsewhere, 5 tabs with the enquiries badge; laptop: side
+  column with the switched-on tools), `Setup`, `Today` (+ `EntryRow`, jot pad with "send to a job's shopping/prep list"), `Enquiries`
+  (+ detail), `Diary` (month grid, colour chips naming the client, ColourKey/BlockModal reused from Calendar.jsx, now exported), `Clients`
+  (+ client page: Accept / Can't do it / Deposit in / Put back each SHOW THE EMAIL FIRST via the holds preview endpoints), `Job`, `Cook`,
+  `Money`, `More`, `Tools`, `Website`, `sheets.jsx` (Hold a date, Reply/Message with the saved template → WhatsApp/email). **The invoice
+  editor is the classic `InvoiceEditorModal`, reused everywhere (all her invoice features kept).** Services and Phone & notifications reuse
+  the Calendar's `ServicesTab`/`PhoneTab` (exported) at `/app/services` and `/app/phone`.
+- **FAQ (rule #3):** Support: what the new Command is + switching, Your tools, where enquiries land, the Job page, the cook day, the jot pad.
+  Public `/faq`: "Can I choose which tools I see?".
+- **Verified:** backend `scratchpad/test_next.py` **51/51**; 2 Dec suite `test_days.py` **56/56**; invoice-safety drill (`drill_make.py` on an
+  origin/main worktree = today's live code, then `drill_check2.py`, the drill compared like-with-like) gives the SAME 16/17 as the live code
+  on its own copy (the one difference is live behaviour: re-syncing writes calendar days back onto an invoice); upgrade drill **22/22**
+  (columns + tables added, every account still classic, every /api/next and classic endpoint 200 on old data, every booking opens as a Job
+  page); browser `scratchpad/next_e2e.js` (`next_run.sh` reseeds with `next_seed.py`) **76/76** desktop 1280 + phone 390, zero page errors:
+  setup → tools → new Today (cook panel, running order, ticks, jot moves to a job), Enquiries (message/answers, reply → wa.me, hold with
+  deposit, build invoice prefilled), Diary (chips, key, day panel, cook day), cook page (timed blocks, merged steps, pack lists, saved
+  ticks/lines), Job (suggestions from recipe + price book + bought before, grouped by shop, route → Maps with the supplier address, prep,
+  notes kept, a moved day shows), Clients (badges, accept → email shown → held with deposit owed → deposit in), Money, More, tools off
+  removes the job's shopping section, old links redirect, classic and back, phone: no sideways scroll on 12 pages, 5 tabs + badge, back
+  arrow; another chef stays classic with no card. Light theme checked by screenshot.
+- **For Ellice:** after the merge (her word), Today shows "Try the new Command": tap it, link the website, keep or change the tools, Open my
+  Command. On the phone, if the old page still shows: close the app fully and open it again (twice), see the 2 Dec cache note.
+- **Not built yet / next:** reading any website's menu automatically; tools don't change the public website (switching "Date requests" off
+  only hides them in Command); no FAB "new" button; the classic Bookings list/BookingDetail tabs (Orders, Packing, Designs per booking) are not
+  in the Job page yet (Packing lists and others open from More).
+- **No version bump** (standing rule).
+
+## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
 - **Her words:** "My cook days shop days etc always change. I like how my existing invoices features are set up please keep all
   those features. I don't mind if the layout changes… Also I want the start typing auto populate recommendations… The only changes
   will be adding the days of prep, shop etc based on what I select for that persons service. So there will be a default based on my

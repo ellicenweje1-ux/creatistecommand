@@ -37,7 +37,7 @@ const runWord = (st) => (st.kind === 'shop' ? 'shop run' : st.kind === 'prep' ? 
 const Dot = ({ type }) => <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: hexOf(type) }} aria-hidden="true" />
 
 /* The key to the colours, so nobody has to remember them. Only the colours on screen are listed, plus the main four. */
-function ColourKey({ days }) {
+export function ColourKey({ days }) {
   const present = new Set(days.flatMap((d) => d.entries.map(typeOf)))
   const always = new Set(['paid', 'unpaid', 'shop', 'prep'])
   return (
@@ -443,7 +443,7 @@ const NOTICE = [0, 1, 2, 3, 5, 7, 10, 14, 21, 28]
 const noticeLabel = (n) => (n === 0 ? 'None (same day)' : n === 1 ? '1 day' : n % 7 === 0 ? `${n / 7} week${n > 7 ? 's' : ''}` : `${n} days`)
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-function ServicesTab() {
+export function ServicesTab() {
   const [setup, setSetup] = useState(null)
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -640,7 +640,7 @@ function AvailabilityCard() {
 }
 
 /* ------------------------------------------------------------------ phone & notifications */
-function PhoneTab() {
+export function PhoneTab() {
   const { user } = useAuth()
   const owner = !user?.is_staff
   const [setup, setSetup] = useState(null)
@@ -780,9 +780,9 @@ const BLOCK_KINDS = [
   ['prep', 'Prep day', 'Cooking ahead. Shows as limited on your site.'],
   ['off', 'Day off / holiday', 'Nothing bookable. Shows as full on your site. Add an end date for a run of days.'],
 ]
-const blankBlock = (date) => ({ title: '', kind: 'off', date, end_date: '', start_time: '', end_time: '', repeat: '', weekdays: [0, 1, 2, 3, 4], until: '', notes: '' })
+export const blankBlock = (date) => ({ title: '', kind: 'off', date, end_date: '', start_time: '', end_time: '', repeat: '', weekdays: [0, 1, 2, 3, 4], until: '', notes: '' })
 
-function BlockModal({ form, onClose, onSave, onDelete }) {
+export function BlockModal({ form, onClose, onSave, onDelete }) {
   const [f, setF] = useState(form)
   useEffect(() => { setF(form) }, [form])
   if (!f) return null

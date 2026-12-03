@@ -468,6 +468,13 @@ export function Faq() {
           requests, orders, reviews and enquiries, and remind you before each shop, prep and job.
         </p>
       </Section>
+      <Section heading="Can I choose which tools I see?">
+        <p>
+          Yes. In the new Command you link your website first (its enquiry form, menus and price list, services, date
+          requests, order pages and reviews feed straight in), then switch on only the tools your business uses. The rest are
+          off, not hidden in a menu, and every job has one page that holds its days, menu, shopping list, route and prep.
+        </p>
+      </Section>
       <Section heading="Can my customers have an account on my website?">
         <p>
           Yes. Visitors sign in with a code sent to their email (no passwords to forget) and see their own

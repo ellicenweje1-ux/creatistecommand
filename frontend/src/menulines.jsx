@@ -39,7 +39,8 @@ export async function fetchMenuItems(bookingId) {
   }
   try {
     const menus = await api.get('/menus')
-    ;(menus || []).forEach((menu) => {
+    // A website price list switched off under More → Your website isn't offered (other menus behave as before).
+    ;(menus || []).filter((menu) => !(menu.active === false && menu.menu_type === 'From your website')).forEach((menu) => {
       (menu.courses || []).forEach((c) => out.push(...dishEntries(menu.title || 'Saved menu', c)))
     })
   } catch { /* no menus — ignore */ }

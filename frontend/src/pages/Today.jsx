@@ -59,6 +59,30 @@ function EntryRow({ e, onTick, onOpen }) {
   )
 }
 
+/* The new Command (Ellice's redesign): offered on the platform owner's own account first. Opens setting it up, or switches
+   straight back if it was set up before. */
+function NewCommandCard() {
+  const { user, setUser } = useAuth()
+  const navigate = useNavigate()
+  if (user?.role !== 'admin' || user?.is_staff) return null
+  const before = !!user?.modules?.setup_done
+  const go = async () => {
+    if (!before) { navigate('/setup'); return }
+    try { setUser(await api.put('/auth/me', { modules: { mode: 'new' } })); navigate('/app') } catch (e) { toastErr(e) }
+  }
+  return (
+    <button type="button" onClick={go} data-new-command
+      className="flex w-full items-center gap-3 rounded-xl border border-copper/55 bg-gradient-to-br from-copper/[0.12] to-transparent px-4 py-3.5 text-left hover:border-copper">
+      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-copper/20 text-copper"><Icon name="sparkle" size={18} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{before ? 'Switch back to the new Command' : 'Try the new Command'}</span>
+        <span className="block text-sm text-fg/60">Your website linked, only the tools you choose, one page per job. Same data: switch back any time.</span>
+      </span>
+      <Icon name="chevronRight" size={16} className="shrink-0 text-fg/40" />
+    </button>
+  )
+}
+
 export default function Today() {
   const { user } = useAuth()
   const navigate = useNavigate()
@@ -92,6 +116,8 @@ export default function Today() {
         <h1 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">{hello}{data.first_name ? `, ${data.first_name}` : ''}</h1>
         <p className="mt-0.5 text-sm text-fg/55">{longDay(data.today)}</p>
       </header>
+
+      <NewCommandCard />
 
       <AssistantBox status={data.assistant} />
 
