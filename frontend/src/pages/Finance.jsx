@@ -25,6 +25,15 @@ const dayName = (iso) => (iso ? WEEKDAY[new Date(`${iso}T00:00:00`).getDay()] : 
 const stepKey = (st) => `${st.kind}|${String(st.name || '').trim().toLowerCase()}`
 const stepLabel = (st) => (st.kind === 'shop' || st.kind === 'prep' ? `${st.name} day` : st.name)
 const stepType = (st) => (st.kind === 'shop' || st.kind === 'prep' ? st.kind : 'custom')
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const dayLabel = (iso) => { const d = new Date(`${iso}T00:00:00`); return `${WEEKDAY[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}` }
+// Where a job sits in the Diary, in one line: "Event Mon 7 Dec, 9:30am · Prep Sat 5 Dec · Cook Sun 6 Dec · Shop Fri 4 Dec (suggested)".
+export function whereText(w) {
+  if (!w) return ''
+  const first = `${w.day_label || 'Service day'} ${(w.days || []).map(dayLabel).join(', ')}${w.time ? `, ${showTime(w.time)}` : ''}`
+  const steps = (w.steps || []).map((s) => `${s.label} ${dayLabel(s.day)}${s.time ? ` ${showTime(s.time)}` : ''}${s.auto ? ' (suggested)' : ''}`)
+  return [first, ...steps].join(' · ')
+}
 // Where a step sits until a day is picked: the last working day of its window, counted back from the job's first day
 // (the same rule the calendar uses). work = working weekdays, 0 = Monday.
 const suggestDay = (anchor, st, work) => {
@@ -65,11 +74,16 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
   const [services, setServices] = useState([])   // how each service runs (Calendar → Your services): names, steps, packages
   const [timeText, setTimeText] = useState('')    // the time on the day, as typed ("12", "4:30pm")
   const [workDays, setWorkDays] = useState([0, 1, 2, 3, 4, 5])   // 0 = Monday (Calendar → Your services → working days)
+  // What the last save did in the Diary: {where} (the job's days as the Diary has them) or {error} (why it isn't there).
+  const [diary, setDiary] = useState(null)
+  const [newClient, setNewClient] = useState(null)   // {name, email, phone} while adding a client from here
 
   useEffect(() => {
     if (!open) return
     setSavedId(initial?.id || null)
     setSavedMidEdit(false)
+    setDiary(null)
+    setNewClient(null)
     api.get('/clients').then(setClients).catch(() => {})
     api.get('/jobs/setup').then((r) => setServices(r.services || [])).catch(() => {})
     api.get('/diary/rules').then((r) => { if (Array.isArray(r?.work_days)) setWorkDays(r.work_days) }).catch(() => {})
@@ -133,6 +147,7 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
   // Moving the service day (or a package's days) moves the shop / prep days you picked by the same number of days, so
   // the gap you chose stays. Suggested days simply follow.
   const update = (next) => {
+    setDiary(null)
     const a = anchorOf(form), b = anchorOf(next)
     if (next.service_steps?.steps && a && b && a !== b) {
       const n = daysApart(a, b)
@@ -221,13 +236,31 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
     const p = (form.service_steps?.steps || []).find((x) => stepKey(x) === stepKey(st))
     return p?.sessions?.length ? p.sessions : [{ day: '', time: '' }]
   }
-  const setSessions = (st, fn) => setForm((f) => {
-    const cur = f.service_steps?.steps || []
-    const have = cur.find((x) => stepKey(x) === stepKey(st))
-    const sessions = fn(have?.sessions?.length ? have.sessions : [{ day: '', time: '' }])
-    const steps = have ? cur.map((x) => (x === have ? { ...x, sessions } : x)) : [...cur, { kind: st.kind, name: st.name, sessions }]
-    return { ...f, service_steps: { anchor: anchorOf(f), steps } }
-  })
+  const setSessions = (st, fn) => {
+    setDiary(null)
+    setForm((f) => {
+      const cur = f.service_steps?.steps || []
+      const have = cur.find((x) => stepKey(x) === stepKey(st))
+      const sessions = fn(have?.sessions?.length ? have.sessions : [{ day: '', time: '' }])
+      const steps = have ? cur.map((x) => (x === have ? { ...x, sessions } : x)) : [...cur, { kind: st.kind, name: st.name, sessions }]
+      return { ...f, service_steps: { anchor: anchorOf(f), steps } }
+    })
+  }
+  // A client who isn't in Clients yet (a first booking) is added from here, so the invoice can still put the job in the Diary.
+  const addClient = () => {
+    const name = (newClient?.name || '').trim()
+    if (!name) return
+    api.post('/clients', { name, email: (newClient.email || '').trim(), phone: (newClient.phone || '').trim() })
+      .then((c) => {
+        setClients((cs) => [...cs, c])
+        setForm((f) => ({ ...f, client_id: c.id }))
+        setNewClient(null)
+        setDiary(null)
+        toast(`${c.name} added to your clients`, 'sage')
+      })
+      .catch(toastErr)
+  }
+  const newClientKey = (e) => { if (e.key === 'Enter') { e.preventDefault(); addClient() } if (e.key === 'Escape') { e.stopPropagation(); setNewClient(null) } }
   const setStepDay = (st, ii, day) => setSessions(st, (ss) => ss.map((s, k) => (k === ii ? { ...s, day } : s)))
   const addStepDay = (st) => setSessions(st, (ss) => [...ss, { day: '', time: '' }])
   const removeStepDay = (st, ii) => setSessions(st, (ss) => (ss.length > 1 ? ss.filter((_, k) => k !== ii) : [{ day: '', time: '' }]))
@@ -286,21 +319,36 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
     .then(async (inv) => {
       setSavedId(inv.id); setSavedMidEdit(true)
       // Invoice-first: a client + a service date puts this work in the Diary (a linked booking is created or kept in step),
-      // with the shop / prep days picked above.
+      // with the shop / prep days picked above. What happened is always said back: where the job is now, or why it isn't.
+      let note = null
       if (inv.service_date && inv.client_id) {
-        try { const r = await api.post(`/invoices/${inv.id}/sync-booking`); if (r?.booking_id) { inv = { ...inv, booking_id: r.booking_id }; setForm((f) => ({ ...f, booking_id: r.booking_id })) } } catch { /* best-effort */ }
+        try {
+          const r = await api.post(`/invoices/${inv.id}/sync-booking`)
+          if (r?.booking_id) { inv = { ...inv, booking_id: r.booking_id }; setForm((f) => ({ ...f, booking_id: r.booking_id })) }
+          if (r?.ok === false) note = { error: r.reason || 'It isn’t in your Diary yet.' }
+          else if (r?.where) note = { where: r.where }
+        } catch (err) {
+          note = { error: `It couldn’t go in your Diary just now${err?.message ? ` (${err.message})` : ''}. Save again in a moment.` }
+        }
+      } else if (inv.service_date) {
+        note = { error: 'Choose the client to put this job in your Diary.' }
       }
+      setDiary(note)
       await syncMenuToBooking(inv)
       // A date-hold deposit credited on this invoice is now spent: don't offer it again on the next one.
       if (linkedBooking && !linkedBooking.deposit_applied && (form.items || []).some((it) => it.deposit_credit)) {
         try { const b = await api.patch(`/bookings/${linkedBooking.id}`, { deposit_applied: true }); setLinkedBooking(b) } catch { /* best-effort */ }
       }
-      return inv
+      return { ...inv, diary: note }
     })
-  const save = (e) => { e.preventDefault(); persist().then(onSaved).catch(toastErr) }
+  const tellDiary = (inv) => {
+    if (inv?.diary?.where) toast(`Saved. In your Diary: ${whereText(inv.diary.where)}`, 'sage')
+    else if (inv?.diary?.error) toast(`Saved. ${inv.diary.error}`, 'red')
+  }
+  const save = (e) => { e.preventDefault(); persist().then((inv) => { tellDiary(inv); onSaved(inv) }).catch(toastErr) }
   // Save where you are and keep editing — for long invoices filled in over several sittings.
   const saveDraft = () => persist()
-    .then(() => toast('Draft saved — pick it up any time from your invoices list', 'sage'))
+    .then((inv) => (inv?.diary?.error ? tellDiary(inv) : toast('Draft saved — pick it up any time from your invoices list', 'sage')))
     .catch(toastErr)
   // If anything was saved mid-edit, closing must refresh the parent list (onSaved closes too).
   const close = () => (savedMidEdit ? onSaved() : onClose())
@@ -356,9 +404,11 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-invoice-who>
           <Field label="Client">
-            <Select value={form.client_id || ''} onChange={set('client_id')}>
+            <Select value={form.client_id || ''} data-invoice-client
+              onChange={(e) => { setDiary(null); if (e.target.value === '__new') setNewClient({ name: '', email: '', phone: '' }); else { setNewClient(null); set('client_id')(e) } }}>
               <option value="">— None —</option>
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="__new">+ Add a new client</option>
             </Select>
           </Field>
           <Field label="Service" hint="Sets the shop, prep and other days below.">
@@ -380,6 +430,24 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
               </Select>
             </Field>
           )}
+          {newClient ? (
+            <div className="rounded-xl border border-copper/50 p-3 sm:col-span-2" data-new-client>
+              <p className="label">New client</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <Input value={newClient.name} onChange={(e) => setNewClient({ ...newClient, name: e.target.value })} onKeyDown={newClientKey}
+                  placeholder="Name" aria-label="New client's name" autoFocus data-new-client-name />
+                <Input type="email" value={newClient.email} onChange={(e) => setNewClient({ ...newClient, email: e.target.value })} onKeyDown={newClientKey}
+                  placeholder="Email (to send the invoice)" aria-label="New client's email" data-new-client-email />
+                <Input type="tel" value={newClient.phone} onChange={(e) => setNewClient({ ...newClient, phone: e.target.value })} onKeyDown={newClientKey}
+                  placeholder="Phone (optional)" aria-label="New client's phone" data-new-client-phone />
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button type="button" size="sm" onClick={addClient} disabled={!newClient.name.trim()} data-new-client-add>Add client</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setNewClient(null)}>Cancel</Button>
+                <span className="text-xs text-fg/45">They go into Clients too.</span>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <section className="rounded-xl border border-line p-3 sm:p-4" data-job-days>
@@ -387,12 +455,17 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
             <h3 className="font-display text-[15px] font-semibold">Days for this job</h3>
             <p className="text-xs text-fg/50">They go straight into your Diary and onto your phone.</p>
           </div>
+          {anchor && !form.client_id && !newClient ? (
+            <p className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200" data-diary-warning>
+              Choose the client above, or <button type="button" className="font-semibold underline" onClick={() => setNewClient({ name: '', email: '', phone: '' })}>add a new client</button>, so this job goes in your Diary with these days.
+            </p>
+          ) : null}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label={multiDay ? 'First day' : svc?.day_label ? `Service day · ${svc.day_label}` : 'Service day'} hint={form.service_date ? 'Puts this job on your calendar, with the days below.' : 'The day you are cooking or delivering. Add it to put this job on your calendar.'}>
               <Input type="date" value={form.service_date || ''} onChange={(e) => update({ ...form, service_date: e.target.value, service_days: multiDay && e.target.value ? spread(weekOf(e.target.value), svcPackage.days) : extraDays })} data-service-date className={!form.service_date && form.client_id ? 'ring-1 ring-amber-400/60' : ''} />
             </Field>
             <Field label="Time on the day (optional)" hint={parsedStart && svcPackage ? `Shows as ${showTime(parsedStart)} to ${showTime(addHours(parsedStart, svcPackage.hours))}.` : timeHint(timeText, 'Type it how you like, e.g. 12 or 4:30pm. You can add it later.')}>
-              <Input value={timeText} onChange={(e) => setTimeText(e.target.value)} placeholder="e.g. 12 or 4:30pm" data-service-time className={parsedStart === null ? 'ring-1 ring-amber-400/60' : ''} />
+              <Input value={timeText} onChange={(e) => { setDiary(null); setTimeText(e.target.value) }} placeholder="e.g. 12 or 4:30pm" data-service-time className={parsedStart === null ? 'ring-1 ring-amber-400/60' : ''} />
             </Field>
             {multiDay ? (
               <div className="sm:col-span-2" data-service-days>
@@ -456,6 +529,15 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
             </div>
           ) : anchor && svc && !svcSteps.length ? (
             <p className="mt-3 text-xs text-fg/55">No shop or prep for {svc.name}. Switch them on under Calendar → Your services.</p>
+          ) : null}
+          {diary?.where ? (
+            <p className="mt-3 rounded-lg bg-sage/10 px-3 py-2 text-sm" data-diary-where>
+              <span className="font-semibold text-sage">In your Diary:</span> <span className="text-fg/75">{whereText(diary.where)}</span>
+            </p>
+          ) : diary?.error ? (
+            <p className="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-200" data-diary-error>
+              {diary.error}
+            </p>
           ) : null}
         </section>
 

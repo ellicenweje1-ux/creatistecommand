@@ -354,7 +354,8 @@ def apply_ticks(db: Session, owner: User, days: list[dict]) -> list[dict]:
                 e["day"] = d["date"]
                 e["tick"] = tick_key(e)
                 e["ticked"] = e["tick"] in ticks.get(e["job_id"], set())
-                if e["kind"] == "prep" and cats.get(e.get("sub")) == "delivered":
+                e["batch"] = cats.get(e.get("sub")) == "delivered"   # batch work is cooked on its cook day, not from a prep list
+                if e["kind"] == "prep" and e["batch"]:
                     e["label"] = "Cook"
     return days
 
@@ -761,12 +762,12 @@ def _norm(s: str) -> str:
 def _day_steps(db: Session, owner: User, lo: _date, hi: _date) -> tuple[list[dict], dict]:
     """Every step day (shop, prep, others) from `lo` to `hi`, with its job: the same jobs the Diary shows for those days
     (its range rule), their plans made if missing."""
-    from .jobs import MAX_BEFORE, _jobs_between, ensure_plan, setup_for
+    from .jobs import ensure_plan, jobs_touching, setup_for
 
     setup = setup_for(db, owner)
     a, b = lo.isoformat(), hi.isoformat()
     out = []
-    for bk in _jobs_between(db, owner.id, (lo - timedelta(days=7)).isoformat(), (hi + timedelta(days=MAX_BEFORE + 1)).isoformat()):
+    for bk in jobs_touching(db, owner.id, a, b):
         ensure_plan(db, owner, bk, setup)
         for st in (bk.job_plan or {}).get("steps") or []:
             for se in st.get("sessions") or []:
@@ -815,8 +816,8 @@ def _day_data(db: Session, owner: User, day: str) -> dict:
             j["shop"] = True
         elif cook:
             j["cook"] = True
-        elif s["kind"] == "prep":
-            j["prep"] = True
+        elif s["kind"] == "prep" or (s["kind"] == "custom" and cat != "delivered"):
+            j["prep"] = True    # a prep day, or a day of your own like "Cook": the job's prep list is for working through then
     day_lists = _standalone(db.query(ShoppingList).filter(ShoppingList.user_id == owner.id, ShoppingList.shop_date == day)).order_by(ShoppingList.id.asc()).all()
     return {"day": day, "jobs": list(jobs.values()), "day_lists": [to_dict(l) for l in day_lists]}
 

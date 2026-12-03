@@ -36,7 +36,8 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 JOB_STATUSES = ("quoted", "confirmed", "in_prep", "completed")
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-MAX_BEFORE = 30
+MAX_BEFORE = 30     # the furthest a step's suggested window reaches back from its job (Your services → "from")
+STEP_REACH = 366    # a day picked for a step can be any day up to a year before its job (plan_session allows it)
 
 
 def _step(kind: str, name: str, on: bool, frm: int, to: int) -> dict:
@@ -533,6 +534,42 @@ def apply_invoice(db: Session, owner: User, bk: Booking, inv: Invoice) -> None:
         apply_steps(db, owner, bk, chosen, setup)
 
 
+def apply_invoice_days(db: Session, owner: User, bk: Booking, inv: Invoice) -> None:
+    """For a job with more than one invoice (one made again from the job, a deposit and the rest): the shop / prep / other
+    days and the time picked on this invoice go onto the job, while its day(s), service, package and price stay as they
+    are; the job's other invoices then show the same days, so opening and saving any of them never undoes this one."""
+    setup = setup_for(db, owner)
+    ensure_plan(db, owner, bk, setup)
+    if TIME_RE.match(inv.service_time or "") and inv.service_time != bk.start_time:
+        pkg = package_of(service_of(setup, bk), (bk.job_plan or {}).get("package", ""))
+        bk.start_time = inv.service_time
+        if pkg:
+            bk.end_time = add_hours(inv.service_time, pkg["hours"])
+        elif bk.end_time and bk.end_time <= bk.start_time:
+            bk.end_time = ""
+    chosen = invoice_steps(inv, plan_days(bk)[0] if plan_days(bk) else "")
+    if chosen is not None:
+        apply_steps(db, owner, bk, chosen, setup)
+    write_back(db, owner, bk)
+
+
+def job_where(db: Session, owner: User, bk: Booking) -> dict:
+    """Where a job sits in the Diary: its day(s) and the day of each shop / prep / other step, named as the Diary names them
+    (a batch job's prep is its cook). The invoice editor says this back after saving, so a missing day is seen at once."""
+    setup = setup_for(db, owner)
+    svc = service_of(setup, bk)
+    steps = []
+    for st in (bk.job_plan or {}).get("steps") or []:
+        label = "Cook" if st.get("kind") == "prep" and svc.get("category") == "delivered" else st.get("name") or ""
+        for s in st.get("sessions") or []:
+            if _valid_day(s.get("day") or ""):
+                steps.append({"kind": st.get("kind") or "custom", "label": label, "day": s["day"], "time": s.get("time") or "",
+                              "auto": bool(s.get("auto"))})
+    steps.sort(key=lambda s: (s["day"], s["time"] or "99:99"))
+    return {"job_id": bk.id, "status": bk.status, "day_label": svc.get("day_label") or "", "days": plan_days(bk),
+            "time": bk.start_time if TIME_RE.match(bk.start_time or "") else "", "steps": steps}
+
+
 # ───────────────────────────── reading jobs ─────────────────────────────
 def _names(db: Session, uid: int) -> dict[int, str]:
     return {c.id: c.name for c in db.query(Client).filter(Client.user_id == uid).all()}
@@ -572,6 +609,22 @@ def _live_holds(db: Session, uid: int, lo: str, hi: str) -> list[Booking]:
 def _jobs_between(db: Session, uid: int, lo: str, hi: str) -> list[Booking]:
     return (db.query(Booking).filter(Booking.user_id == uid, Booking.status.in_(JOB_STATUSES), Booking.date >= lo, Booking.date <= hi)
             .order_by(Booking.date.asc()).all())
+
+
+def picked_between(bk: Booking, lo: str, hi: str) -> bool:
+    """Has this job a day picked for one of its steps (not a suggested one) from `lo` to `hi`?"""
+    return any(lo <= (s.get("day") or "") <= hi and not s.get("auto")
+               for st in (bk.job_plan or {}).get("steps") or [] for s in st.get("sessions") or [])
+
+
+def jobs_touching(db: Session, uid: int, lo: str, hi: str) -> list[Booking]:
+    """The jobs with a day, or a shop / prep / other step day, from `lo` to `hi`. Every job starting up to a month after
+    `hi` comes back (its suggested days can fall in the range); one starting later only when a day picked for one of its
+    steps does: a picked day can be any day before its job, so a prep day chosen weeks ahead still shows on that day."""
+    lo_d, hi_d = _date.fromisoformat(lo), _date.fromisoformat(hi)
+    near = _jobs_between(db, uid, (lo_d - timedelta(days=7)).isoformat(), (hi_d + timedelta(days=MAX_BEFORE + 1)).isoformat())
+    far = _jobs_between(db, uid, (hi_d + timedelta(days=MAX_BEFORE + 2)).isoformat(), (hi_d + timedelta(days=STEP_REACH)).isoformat())
+    return near + [bk for bk in far if picked_between(bk, lo, hi)]
 
 
 def pay_states(db: Session, uid: int, bookings: list[Booking]) -> dict[int, str]:
@@ -645,7 +698,7 @@ def calendar_days(db: Session, owner: User, start: _date, end: _date, *, today: 
     setup = setup_for(db, owner)
     rules = rules_for(owner)
     names = _names(db, uid)
-    jobs = _jobs_between(db, uid, (start - timedelta(days=7)).isoformat(), (end + timedelta(days=MAX_BEFORE + 1)).isoformat())
+    jobs = jobs_touching(db, uid, start.isoformat(), end.isoformat())
     upcoming = _jobs_between(db, uid, today.isoformat(), (today + timedelta(days=120)).isoformat())
     seen = {}
     for bk in jobs + upcoming:
@@ -975,9 +1028,13 @@ def run_reminders(db: Session, now: datetime | None = None) -> int:
         return 0
     today = now.date()
     t_iso, tomorrow = today.isoformat(), (today + timedelta(days=1)).isoformat()
-    rows = (db.query(Booking).filter(Booking.user_id.in_(owner_ids), Booking.status.in_(("quoted", "confirmed", "in_prep")),
-                                     Booking.date >= (today - timedelta(days=7)).isoformat(),
+    live = (Booking.user_id.in_(owner_ids), Booking.status.in_(("quoted", "confirmed", "in_prep")))
+    rows = (db.query(Booking).filter(*live, Booking.date >= (today - timedelta(days=7)).isoformat(),
                                      Booking.date <= (today + timedelta(days=MAX_BEFORE + 1)).isoformat()).all())
+    # Jobs further off with a step day picked for today (a prep day chosen weeks ahead) get their reminder too.
+    rows += [bk for bk in db.query(Booking).filter(*live, Booking.date > (today + timedelta(days=MAX_BEFORE + 1)).isoformat(),
+                                                   Booking.date <= (today + timedelta(days=STEP_REACH)).isoformat()).all()
+             if picked_between(bk, t_iso, t_iso)]
     owners: dict[int, User] = {}
     setups: dict[int, dict] = {}
     names: dict[int, dict] = {}

@@ -145,6 +145,12 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
     about"**: the day's lists page (`/app/day/<date>`): one shopping list + one prep list for every job shopping/prepping that day, the same
     thing for two jobs = one line, one route, works with no signal.
 
+### Eighth batch (2026-12-03, evening) — "It's not letting me click to make a list for Patricia. I've selected the cook and prep day in the invoice and isn't reflecting here"
+Built + verified on branch `claude/creative-platform-scan-03hsi4`, **NOT merged yet (merge on her word)**. See the second follow-on under the 3 Dec session.
+36. 🛠️ **An invoice's picked days always reach the Diary, or the invoice says why**: no client = a yellow note + "+ Add a new client" in the
+    Client box; after saving, "In your Diary: Event Mon 7 Dec · Prep Sat 5 Dec · Cook Sun 6 Dec" (or what's missing); two invoices on one job
+    and days picked weeks ahead both work now; a day of your own like "Cook" gets a List button with the job's prep list.
+
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
 27. ✅ **Per-invoice shop / prep / cook days** ("my cook days, shop days etc always change"): defaults from Your services, any day per invoice, straight into the Diary + phone.
@@ -289,6 +295,55 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   Aldi) = she was on the live version before this merge**, not a bug. Her typed "(Red Rooster)" items fix by tapping them (rename + shop).
 - **MERGED to `main` on 3 Dec 2026 ("Merge all changes")**, a fast-forward of the branch (main had not moved since 3b829aa). Pre-merge:
   `npm run build` clean, the backend loads, the suites above.
+- **No version bump** (standing rule).
+
+### Second follow-on (same 3 Dec, evening — invoice days that never reached the Diary; "make a list for Patricia")
+- **Her words** (screenshot of the new Today's week: Sun 6 Dec has a grey "Patricia and Breakfast · 10pm" = a phone-calendar / blocked
+  line, and no Patricia job anywhere): "It's not letting me click to make a list for Patricia. I've selected the cook and prep day in the
+  invoice and isn't reflecting here". Her data can't be read from here, so every way an invoice's picked days could stay out of the Diary
+  without a word was found (probe `scratchpad/test_invdays.py`, 9/16 on the old code) and fixed:
+  1. **No client on the invoice → never synced, silently** (the most likely one: a first-time client isn't in Clients and the Client box was
+     pick-only). `sync-booking` reasons are now split ("Choose the client to put this job in your Diary." / "Add the service day to put
+     this job in your Diary."). **Invoice editor (`Finance.jsx InvoiceEditorModal`):** amber `[data-diary-warning]` at the top of "Days for
+     this job" while a service day is set and no client; the Client select gains **"+ Add a new client"** (`__new` → inline
+     `[data-new-client]`: name / email / phone, Enter adds, Escape cancels, `POST /clients`, then picked); after every save `diary` state =
+     `{where}` → `[data-diary-where]` "In your Diary: Event Mon 7 Dec, 10am · Shop Sat 5 Dec (suggested) · Prep Sat 5 Dec · Cook Sun 6 Dec"
+     or `{error}` → `[data-diary-error]` (sync errors are no longer swallowed); Save & close toasts it ("Saved. In your Diary: …" sage /
+     "Saved. Choose the client…" red); editing any day / the client / the time clears the line until the next save. `whereText(w)` is
+     exported from Finance.jsx. Both sync replies carry **`where`** = `jobs.job_where()` (job_id, status, day_label, days, time, steps
+     [{kind, label, day, time, auto}], a batch job's prep labelled "Cook").
+  2. **Two invoices on one job** (one made again from its Job page, a deposit and the rest): sync returned `shared` before applying anything,
+     so NEITHER invoice could change the job's days again. Now, same day → **`jobs.apply_invoice_days()`** (the picked step days + the time
+     only; the job's day(s), service, package and price untouched) then `write_back` so the other invoice shows them, and a sent / paid
+     second invoice still moves the job forward (`forward()`: never back, an unpaid date request waits for its deposit); different day →
+     the invoice leaves that job and adopts / creates the job on its own day.
+  3. **A day picked more than ~31 days before its job never showed** (the calendar, the day page, mates and reminders only looked 31 days past
+     the window, though `plan_session` and the invoice allow any day). New **`jobs.jobs_touching(db, uid, lo, hi)`** = the near jobs as before
+     + jobs up to **`STEP_REACH` = 366** days later that have a PICKED (non-suggested) session in range (`picked_between`); used by
+     `calendar_days` and `nextapp._day_steps`; the reminder loop adds far jobs with a picked session today. The cook-day lookups
+     (`cook_jobs`, `/next/cook-days`) keep their +31 reach (batch cooks are on / just before delivery).
+  4. **Days of your own (custom steps, e.g. "Cook") are list days:** `_day_data` flags `prep` for custom steps of non-batch jobs (their prep
+     list shows on that day); `apply_ticks` adds `e.batch` to Today/Diary entries; `dayHasLists` counts custom steps when `!e.batch` (a batch
+     job's "Cook" stays on its cook day, as designed); the day page's done button covers prep + custom steps and names them ("Cook done for
+     Patricia").
+- **FAQ (rule #3):** Support "Can I set the shop, prep and cook days on the invoice?" (client first, any day even weeks ahead, the "In your
+  Diary" line, Cook days get a List) + new "I picked days on an invoice but they aren't in my Diary. Why?"; public `/faq` "Can I just
+  invoice…" (client, the invoice says where the job sits, add a client from the invoice).
+- **Verified:** backend `scratchpad/test_invdays.py` **32/32** (normal + custom Cook, where summary, no client / no day reasons, second invoice
+  keeps the job's price and applies its time, a paid second invoice confirms the job, shared-job day change + the other invoice follows, second invoice moved to another day = its own
+  job, a prep day 48 days before its job on the calendar + day page + Today, batch job's prep called Cook, custom Cook day = prep list day,
+  `batch` flags), `test_daylists` 46/46, `test_next` 51/51, `test_days` 56/56. Browser `scratchpad/pat_e2e.js` (`pat_run.sh`, seed
+  `pat_seed.py` = her case: a client-less invoice with Prep Sat 5 / Cook Sun 6 / event Mon 7 Dec + a "Patricia and Breakfast" block) **31/31**
+  desktop 1280 + phone 390: warning, add Patricia from the invoice (Enter doesn't save the invoice), "In your Diary" line, Today shows Prep /
+  Cook / Event · Patricia with List on both days, the cook day's page has her prep list ("Cook done for Patricia"), a client-less save says so
+  (panel + toast), choosing a client clears it, Save & close toast, phone fits with no sideways scroll, zero page errors; light theme checked.
+  Earlier suites: `dl_e2e` 53/53, `next_e2e` 76/76, 2 Dec `e2e.js` 57/57 (two of its checks failed identically on the PRE-change code: the
+  drill's sample jobs are dated from today, so on 3 Dec Kofi's shop landed on the test's day and `.first()` planned Kofi's job; write_back
+  was proven working on Kofi's invoice; the test now clicks Rita's line).
+- **Harness lessons:** don't pipe `reset_e2e.sh` (its backgrounded server keeps the pipe open and the run stalls): send it to a file. Sample
+  data dated from today drifts into fixed-date tests: pick entries by name, not `.first()`.
+- **For Ellice:** after the merge, open Patricia's invoice (Money), choose Patricia in Client (or "+ Add a new client"), Save: it says "In your
+  Diary: …" and Today shows her Prep and Cook days with a List button. If it says something is missing, it says what.
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)

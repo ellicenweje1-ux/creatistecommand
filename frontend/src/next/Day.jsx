@@ -52,9 +52,11 @@ export default function NextDay() {
   const prepping = toolOn(user, 'prep')
   const shopCount = countRows(shopRows(sources).flatMap((g) => g.rows))
   const prepCount = countRows(prepRows(prepSources))
-  const stepsOf = (list, kind) => list.flatMap((j) => j.steps.filter((s) => s.kind === kind).map((s) => ({ job: j, s })))
-  const openShop = stepsOf(shopJobs, 'shop').filter((x) => !x.s.ticked)
-  const openPrep = stepsOf(prepJobs, 'prep').filter((x) => !x.s.ticked)
+  const stepsOf = (list, kinds) => list.flatMap((j) => j.steps.filter((s) => kinds.includes(s.kind)).map((s) => ({ job: j, s })))
+  const openShop = stepsOf(shopJobs, ['shop']).filter((x) => !x.s.ticked)
+  // The prep list's days: prep days and days of your own like "Cook" (a batch job's cook is on its cook day instead).
+  const openPrep = stepsOf(prepJobs, ['prep', 'custom']).filter((x) => !x.s.ticked)
+  const prepWhat = [...new Set(openPrep.map((x) => x.s.label))].join(' & ') || 'Prep'
   const today = todayIso()
 
   // Tick the shop (or prep) day off for every job on it, in one go.
@@ -132,8 +134,8 @@ export default function NextDay() {
           <Box data-day-prep>
             <PrepList sources={prepSources} run={run} pool={sug.prep} targets={prepTargets} tags />
             {openPrep.length ? (
-              <Btn wide className="mt-3" icon="check" disabled={busy} onClick={() => markDone(openPrep, 'Prep')} data-prep-done>
-                Prep done for {joinNames(openPrep.map((x) => x.job.who))}
+              <Btn wide className="mt-3" icon="check" disabled={busy} onClick={() => markDone(openPrep, prepWhat)} data-prep-done>
+                {prepWhat} done for {joinNames(openPrep.map((x) => x.job.who))}
               </Btn>
             ) : <Note>Prep ticked off for everyone.</Note>}
           </Box>

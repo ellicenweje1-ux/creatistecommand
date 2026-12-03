@@ -30,9 +30,11 @@ export function entrySub(e) {
     .filter(Boolean).join(' · ')
 }
 
-/* Does a day have a shopping or prep list to open (a shop day, or a prep day that isn't a batch cook)? */
+/* Does a day have a shopping or prep list to open? A shop day, or a prep day or a day of your own (like "Cook") for a job
+   that isn't batch work (batch work is cooked from its cook day's running order, not a prep list). */
 export function dayHasLists(entries, user) {
-  return entries.some((e) => e.job_id && ((e.kind === 'shop' && toolOn(user, 'shopping')) || (e.kind === 'prep' && e.label !== 'Cook' && toolOn(user, 'prep'))))
+  return entries.some((e) => e.job_id && ((e.kind === 'shop' && toolOn(user, 'shopping'))
+    || ((e.kind === 'prep' || e.kind === 'custom') && !e.batch && !(e.kind === 'prep' && e.label === 'Cook') && toolOn(user, 'prep'))))
 }
 
 /* The day's one shopping list and one prep list, as a card: who they're for and what's left. */
