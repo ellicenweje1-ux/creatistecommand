@@ -138,10 +138,10 @@ All built + verified this wave (branch `claude/optimistic-meitner-yqvl2l`) — *
     Verified and **merged to `main` on 3 Dec 2026 ("Merge")**. See the 3 Dec session.
 
 ### Seventh batch (2026-12-03, after the merge) — from her first use of the new Job page
-Built + verified on branch `claude/creative-platform-scan-03hsi4`, **NOT merged yet (merge on her word)**. See the follow-on under the 3 Dec session.
-34. 🛠️ **"I need to be able to amend the shop when putting ingredients in"**: a shop button beside the add box (sticky, "Usual shop" by
+Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 3 Dec 2026 ("Merge all changes")**. See the follow-on under the 3 Dec session.
+34. ✅ **"I need to be able to amend the shop when putting ingredients in"**: a shop button beside the add box (sticky, "Usual shop" by
     default) + tap any item to change its name, how much and its shop (chips + "New shop"); "2kg rice" fills the quantity.
-35. 🛠️ **"One overall shop / prep list if the days are the same for different bookings… instead of switching between pages when out and
+35. ✅ **"One overall shop / prep list if the days are the same for different bookings… instead of switching between pages when out and
     about"**: the day's lists page (`/app/day/<date>`): one shopping list + one prep list for every job shopping/prepping that day, the same
     thing for two jobs = one line, one route, works with no signal.
 
@@ -285,6 +285,10 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
 - **Harness lessons:** kit `Note` dropped data-attributes (now forwards `...rest`, like the old Badge gotcha); **`NInput` has `w-full`, so a
   width class on it loses to it**: wrap the input in a sized div instead (the edit sheet's amount box pushed the unit box off the phone).
 - **Not built:** packing lists aren't on the day page; a job with two shop days shows its one list on both days (ticks are shared).
+- **Her "i still cant choose. a shop" (with a screenshot of the OLD Job page: name-only edit box, typed "Red Potatoes (Red Rooster)" under
+  Aldi) = she was on the live version before this merge**, not a bug. Her typed "(Red Rooster)" items fix by tapping them (rename + shop).
+- **MERGED to `main` on 3 Dec 2026 ("Merge all changes")**, a fast-forward of the branch (main had not moved since 3b829aa). Pre-merge:
+  `npm run build` clean, the backend loads, the suites above.
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
