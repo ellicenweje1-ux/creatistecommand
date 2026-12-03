@@ -24,6 +24,7 @@ const TOP = new Set(['/app', '/app/', '/app/enquiries', '/app/diary', '/app/clie
 
 const TITLES = [
   [/^\/app\/enquiries\/\d+/, 'Enquiry'], [/^\/app\/clients\/\d+/, 'Client'], [/^\/app\/job\//, 'Job'], [/^\/app\/cook\//, 'Cook day'],
+  [/^\/app\/day\//, 'Shop & prep'],
   [/^\/app\/money/, 'Money'], [/^\/app\/tools/, 'Your tools'], [/^\/app\/website/, 'Your website'], [/^\/app\/services/, 'Your services'],
   [/^\/app\/phone/, 'Phone & notifications'], [/^\/app\/preorders/, 'Order pages'], [/^\/app\/reviews/, 'Reviews'],
   [/^\/app\/standing/, 'Paid & booked'], [/^\/app\/finance/, 'Finance'], [/^\/app\/settings/, 'Settings'], [/^\/app\/support/, 'Help'],

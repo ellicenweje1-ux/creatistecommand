@@ -55,6 +55,17 @@ const idbClear = (store) => idb(store, 'readwrite', (s) => s.clear())
 export const cacheGet = (path) => idbGet('gets', path).then((row) => row?.data).catch(() => undefined)
 export const cachePut = (path, data) => idbPut('gets', { path, data, at: Date.now() }).catch(() => {})
 
+/* Rewrite saved copies of pages in place, so a change made on one page shows on another page's offline copy too (the new
+   Command's shopping and prep lists use this). `fn(path, data)` returns the new data, or undefined to leave it alone. */
+export async function updateCached(fn) {
+  const rows = await idbAll('gets').catch(() => [])
+  for (const row of rows) {
+    let next
+    try { next = fn(row.path, row.data) } catch { next = undefined }
+    if (next !== undefined && next !== row.data) await idbPut('gets', { ...row, data: next }).catch(() => {})
+  }
+}
+
 export async function clearOfflineData() {
   await Promise.all([idbClear('gets').catch(() => {}), idbClear('outbox').catch(() => {})])
   if ('caches' in window) await caches.delete('cc-runtime-v1').catch(() => {})
@@ -98,6 +109,9 @@ async function patchSingle(path, fn) {
 }
 
 async function patchCaches(method, path, body, tempId) {
+  // The new Command's list changes: the page has already applied them and updated every saved copy (next/lists.jsx)
+  if (path === '/next/list-items') return { queued: true }
+
   // Shopping/packing check-offs: flip the flag on the right item of the right list
   const toggle = path.match(/^\/(shopping|packing)\/(\d+)\/toggle$/)
   if (toggle) {

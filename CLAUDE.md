@@ -137,6 +137,14 @@ All built + verified this wave (branch `claude/optimistic-meitner-yqvl2l`) — *
     cook day + jot pad, Enquiries inbox, Diary, Clients with date requests, one Job page, cook day, Money, More, Your tools, Your website.
     Verified and **merged to `main` on 3 Dec 2026 ("Merge")**. See the 3 Dec session.
 
+### Seventh batch (2026-12-03, after the merge) — from her first use of the new Job page
+Built + verified on branch `claude/creative-platform-scan-03hsi4`, **NOT merged yet (merge on her word)**. See the follow-on under the 3 Dec session.
+34. 🛠️ **"I need to be able to amend the shop when putting ingredients in"**: a shop button beside the add box (sticky, "Usual shop" by
+    default) + tap any item to change its name, how much and its shop (chips + "New shop"); "2kg rice" fills the quantity.
+35. 🛠️ **"One overall shop / prep list if the days are the same for different bookings… instead of switching between pages when out and
+    about"**: the day's lists page (`/app/day/<date>`): one shopping list + one prep list for every job shopping/prepping that day, the same
+    thing for two jobs = one line, one route, works with no signal.
+
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
 27. ✅ **Per-invoice shop / prep / cook days** ("my cook days, shop days etc always change"): defaults from Your services, any day per invoice, straight into the Diary + phone.
@@ -223,6 +231,60 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
 - **Not built yet / next:** reading any website's menu automatically; tools don't change the public website (switching "Date requests" off
   only hides them in Command); no FAB "new" button; the classic Bookings list/BookingDetail tabs (Orders, Packing, Designs per booking) are not
   in the Job page yet (Packing lists and others open from More).
+- **No version bump** (standing rule).
+
+### Follow-on (same 3 Dec session, after the merge — pick the shop as you add, amend the shop, ONE shopping & prep list per day)
+- **Her words** (with a screenshot of the Job page's shopping list, an item open in the old name-only edit box): "i need to be able to amend
+  the shop when putting ingredients in" and "i would need one overall shop / prep list etc if the days are the same for different bookings.
+  instead of me switching between one page and other when out and about".
+- **Shared list code `frontend/src/next/lists.jsx`** (used by the Job page AND the new day page): `ShopList` (add box + **shop button**
+  `[data-shop-pill]` → `ShopPicker` sheet: Usual shop / each shop / Anywhere / a new shop; sticky until changed; each shop heading has
+  "+ Add" that sets it; `parseQty` turns a leading "2kg rice" / "3 tins tomatoes" / "2x limes" into qty + unit (a plain "2 limes" stays a
+  name); suggestion chips; **tap a line → `ItemSheet`**: name, how much (one row per list it's on), shop chips + "New shop", Save / "Take it
+  off the list"), `PrepList` + `PrepSheet`, `RouteSheet` (moved from Job.jsx, `label` prop), `Suggest` (moved), `joinNames`.
+  **Merging:** `shopRows(sources)` = groups by shop (case-insensitive, first spelling shown, Anywhere last), one row per normalised name with
+  a copy per list; `qtyText` adds the amounts when every copy has a number in the same unit ("3 kg"), else "Rita 2 kg · Kofi 1 bag"; rows
+  carry "for Rita and Kofi" (`tags`) and "1 of 2 done" when partly ticked. Ticking a row sets every copy; removal of a merged line is per
+  list in the sheet. `prepRows` merges the same prep task across jobs the same way.
+- **Changes are small ops, `POST /api/next/list-items`** `{ops: [{kind: shop|prep, list|job|day, add:{id,…} | item + set:{…} | item +
+  remove}]}` → `{lists, pages}`. `job` = that booking's FIRST list (made on the first item: title "<first name> · <service>", shop_date =
+  its first shop day, same as the Job page did); `day` = the first standalone list (booking_id null/0) with that shop_date (made on the first
+  item: "Shopping · Thu 3 Dec"; the classic Shopping page shows it). Adds carry the browser's id (a replay adds nothing twice), set/remove on
+  something gone (or another business's list/job) is skipped, so offline replays are safe. `apply_list_op` (server) and `applyItems`
+  (browser) are MIRRORS: keep them identical (parity checked step by step by bundling lists.jsx with esbuild: 13/13). The browser applies ops
+  first (`useListOps`: optimistic, one request at a time so two quick adds never make two lists, re-applies still-pending ops on top of each
+  server answer, reloads on error), writes the page's own saved copy (`cachePut`) and patches every other saved copy (`patchCachedLists` →
+  new `offline.js updateCached`: the day pages, Job pages, `/shopping` and `/shopping/<id>`); `offline.js patchCaches` returns `{queued}` for
+  this path (no junk cache rows). The Job page's shopping AND prep now go through ops (its toggle/PATCH-the-whole-list calls are gone); memo +
+  step ticks still use `PATCH /next/jobs/{id}/page` and `/tick`.
+- **The day's lists:** `GET /api/next/day/{day}` (`_day_data`: `_day_steps` = every step session in a range from the SAME jobs the Diary
+  shows (`_jobs_between` start-7 … end+MAX_BEFORE+1, plans ensured); per job: who, service, category, its steps that day with tick keys +
+  ticked, flags `shop`, `prep` (non-batch prep) and `cook` (a batch job's prep = its cook day), its first list, its prep list; plus
+  `day_lists` (standalone lists dated that day) and `cook` (cook_summary)), `GET /api/next/day/{day}/suggest` (`_suggest` = the old job
+  suggestions generalised to several jobs: dishes of every invoice, recipe ingredients, bought before, price book, prep, and **`shops`**:
+  supplier names then shops used on lists before; the Job page's `/suggest` returns `shops` too). Page `frontend/src/next/Day.jsx` at
+  **`/app/day/:day`** (phone header "Shop & prep"): date with ‹ › for the day before/after, "Shopping for … Prep for …", a chip per job (→ its
+  Job page), the cook-day card, the shopping list (For: Everyone = the day's own list, or one client), the prep list (For: Everyone = every
+  prep job's list, or one), "Plan my route" across all the day's shops, **"Shopping done for …" / "Prep done for …"** (ticks that step on every
+  job), "See this day in the Diary".
+- **Ways in:** Today `ListsCard` (`[data-today-lists]`, from `today.lists` = `day_summary`: who + what's left, the same thing for two jobs
+  counted once) under the cook panel; a "List" chip on each day of "The rest of the week" with a shop/prep day (`dayHasLists`); the Diary
+  day panel's **"Shopping & prep list"** (`[data-open-day]`); the Job page's **"Also shopping Thu 3 Dec for Kofi"** card (`[data-mates]`,
+  from `job_page.mates` = `_mates`: other jobs sharing this job's shop / prep days; a batch job's cook doesn't count as a prep list).
+- **FAQ (rule #3):** Support — Job page answer (shop button, tap to change, "2kg rice"), new "Can I see one shopping list for everything on
+  the same day?"; public `/faq` — one line in "Can I choose which tools I see?".
+- **Verified:** backend `scratchpad/test_daylists.py` **46/46** (three jobs on one day, lists made on the first item with the right title/date,
+  the day's own list, merged summary counts, ticks/moves/amounts, replay + junk + gone + other business skipped, removal, a classic list dated
+  that day joins, day adds go on the first list, shop ticks, mates both ways, suggestions + shops, cancelled job leaves, 422s); parity 13/13;
+  `test_next.py` 51/51, `test_days.py` 56/56 (run with `PYTHONPATH=backend … <data dir>`); browser `scratchpad/dl_e2e.js` (`dl_run.sh` reseeds
+  with `dl_seed.py`) **53/53** desktop 1280 + phone 390: Today card + week List chip, merged rice = one line "3 kg for Marcia and Kofi", one
+  tick buys both, shop picker → day's list, For Kofi + "2 tins coconut milk", move both copies to a typed new shop keeping each amount, route
+  with addresses, merged prep + add for everyone, shopping done for both, day arrows, Job page: mates link, recipe chip into the picked shop,
+  amend an existing item's shop + amount, Diary button, phone: no sideways scroll, pill on screen, edit sheet fits with both boxes visible,
+  **no signal: tick + add show at once, survive a reload offline, nothing sent until back online, then both sync**; zero page errors.
+- **Harness lessons:** kit `Note` dropped data-attributes (now forwards `...rest`, like the old Badge gotcha); **`NInput` has `w-full`, so a
+  width class on it loses to it**: wrap the input in a sized div instead (the edit sheet's amount box pushed the unit box off the phone).
+- **Not built:** packing lists aren't on the day page; a job with two shop days shows its one list on both days (ticks are shared).
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)

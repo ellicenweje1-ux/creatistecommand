@@ -473,6 +473,7 @@ export function Faq() {
           Yes. In the new Command you link your website first (its enquiry form, menus and price list, services, date
           requests, order pages and reviews feed straight in), then switch on only the tools your business uses. The rest are
           off, not hidden in a menu, and every job has one page that holds its days, menu, shopping list, route and prep.
+          When several jobs shop or prep on the same day, one list covers them all, so you tick each thing once.
         </p>
       </Section>
       <Section heading="Can my customers have an account on my website?">

@@ -36,6 +36,7 @@ import NextDiary from './next/Diary'
 import NextClients, { NextClient } from './next/Clients'
 import NextJob from './next/Job'
 import CookDayPage from './next/Cook'
+import NextDay from './next/Day'
 import NextMoney from './next/Money'
 import NextMore from './next/More'
 import NextTools from './next/Tools'
@@ -358,6 +359,7 @@ export default function App() {
         <Route path="enquiries/:id" element={<NextEnquiry />} />
         <Route path="job/:id" element={<NextJob />} />
         <Route path="cook/:day" element={<CookDayPage />} />
+        <Route path="day/:day" element={<NextDay />} />
         <Route path="money" element={<ByMode classic={<Navigate to="/app/finance?tab=invoices" replace />} next={<NextMoney />} />} />
         <Route path="more" element={<NextMore />} />
         <Route path="tools" element={<NextTools />} />

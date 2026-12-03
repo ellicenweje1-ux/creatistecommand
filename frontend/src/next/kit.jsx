@@ -1,6 +1,6 @@
 /* Building blocks for the new Command: the look of the approved prototype (big Playfair titles, calm cards, gold accents,
    big tick boxes for thumbs), drawn with the app's theme tokens so dark and light both work. */
-import { useEffect } from 'react'
+import { forwardRef, useEffect } from 'react'
 import { useAuth } from '../auth'
 import { cls, fmtMoney } from '../format'
 import { Icon, IconButton } from '../ui'
@@ -127,14 +127,14 @@ export function Btn({ variant = 'plain', size = 'md', wide = false, icon, childr
 export const Btns = ({ children, className = '' }) => <div className={cls('mt-3 flex flex-wrap gap-2', className)}>{children}</div>
 
 export const Empty = ({ children }) => <p className="py-1.5 text-sm text-fg/45">{children}</p>
-export const Note = ({ children, className = '' }) => <p className={cls('mt-2.5 text-[13px] text-fg/45', className)}>{children}</p>
+export const Note = ({ children, className = '', ...rest }) => <p {...rest} className={cls('mt-2.5 text-[13px] text-fg/45', className)}>{children}</p>
 export const T1 = ({ children, className = '' }) => <div className={cls('font-medium', className)}>{children}</div>
 export const T2 = ({ children, className = '' }) => <div className={cls('text-sm text-fg/65', className)}>{children}</div>
 export const T3 = ({ children, className = '' }) => <div className={cls('text-[13px] text-fg/45', className)}>{children}</div>
 
-export const NInput = ({ className = '', ...props }) => (
-  <input {...props} className={cls('min-h-[48px] w-full rounded-xl border border-line bg-card px-3.5 text-[16px] text-fg placeholder:text-fg/35 focus:border-copper focus:outline-none', className)} />
-)
+export const NInput = forwardRef(function NInput({ className = '', ...props }, ref) {
+  return <input ref={ref} {...props} className={cls('min-h-[48px] w-full rounded-xl border border-line bg-card px-3.5 text-[16px] text-fg placeholder:text-fg/35 focus:border-copper focus:outline-none', className)} />
+})
 export const NText = ({ className = '', ...props }) => (
   <textarea rows={4} {...props} className={cls('w-full rounded-xl border border-line bg-card px-3.5 py-3 text-[16px] leading-[1.45] text-fg placeholder:text-fg/35 focus:border-copper focus:outline-none', className)} />
 )

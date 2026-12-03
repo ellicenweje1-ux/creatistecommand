@@ -10,6 +10,7 @@ import { InvoiceEditorModal } from '../pages/Finance'
 import { Icon, Spinner, toast, toastErr } from '../ui'
 import { CookPanel } from './Cook'
 import { Box, Btn, Chip, Empty, H1, Item, ItemLink, Lede, Mark, NInput, Sec, Sheet, T1, T3, TapBox, Tick, at, dayLong, dayNum, dayShort, first, monShort, timeShort, useMoney, wdShort } from './kit'
+import { joinNames } from './lists'
 import { toolOn } from './modules'
 import { HoldSheet } from './sheets'
 import { refreshBadges } from './Shell'
@@ -27,6 +28,32 @@ export function entrySub(e) {
   return [e.time ? timeShort(e.time) + (e.end ? `–${timeShort(e.end)}` : '') : '', e.kind === 'day' ? e.sub : e.kind === 'held' ? e.sub : e.sub,
     e.auto ? 'suggested day' : '', e.kind === 'day' && !e.preorder && e.pay !== 'paid' ? 'not paid yet' : '', e.overdue ? 'overdue' : '']
     .filter(Boolean).join(' · ')
+}
+
+/* Does a day have a shopping or prep list to open (a shop day, or a prep day that isn't a batch cook)? */
+export function dayHasLists(entries, user) {
+  return entries.some((e) => e.job_id && ((e.kind === 'shop' && toolOn(user, 'shopping')) || (e.kind === 'prep' && e.label !== 'Cook' && toolOn(user, 'prep'))))
+}
+
+/* The day's one shopping list and one prep list, as a card: who they're for and what's left. */
+export function ListsCard({ lists, day, user, when = 'Today’s' }) {
+  const navigate = useNavigate()
+  if (!lists) return null
+  const shop = toolOn(user, 'shopping') && (lists.shop.length > 0 || lists.to_buy > 0)
+  const prep = toolOn(user, 'prep') && lists.prep.length > 0
+  if (!shop && !prep) return null
+  const shopText = `${lists.shop.length ? `for ${joinNames(lists.shop)}, ` : ''}${lists.to_buy} to buy`
+  const prepText = `for ${joinNames(lists.prep)}, ${lists.to_prep} to do`
+  const sub = shop && prep ? `Shopping ${shopText} · prep ${prepText}` : shop ? shopText : prepText
+  return (
+    <TapBox gold onClick={() => navigate(`/app/day/${day}`)} data-today-lists>
+      <Icon name={shop ? 'cart' : 'knife'} className="shrink-0 text-copper" />
+      <div className="min-w-0 flex-1">
+        <T1>{when} {shop && prep ? 'shopping and prep' : shop ? 'shopping' : 'prep'}</T1>
+        <T3>{sub.charAt(0).toUpperCase() + sub.slice(1)} · one list</T3>
+      </div>
+    </TapBox>
+  )
 }
 
 /* One line of a day: a tick for shop / prep days and to-dos, a coloured mark for the rest; tap to open the job. */
@@ -226,6 +253,7 @@ export default function NextToday() {
       </div>
 
       {toolOn(user, 'prep') && data.cook ? <CookPanel day={data.today} compact /> : null}
+      <ListsCard lists={data.lists} day={data.today} user={user} />
 
       {toolOn(user, 'mise') ? <div className="mb-2.5"><AssistantBox status={data.assistant} /></div> : null}
 
@@ -255,6 +283,9 @@ export default function NextToday() {
                   </button>
                 )) : <T3>{d.workday ? 'Nothing booked' : 'Day off'}</T3>}
               </div>
+              {dayHasLists(d.entries, user) ? (
+                <Chip icon="cart" onClick={() => navigate(`/app/day/${d.date}`)} aria-label={`Shopping and prep list for ${dayLong(d.date)}`} data-week-lists={d.date}>List</Chip>
+              ) : null}
             </Item>
           )
         })}

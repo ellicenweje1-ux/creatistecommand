@@ -10,6 +10,7 @@ from datetime import date as _date, datetime, timedelta, timezone
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import flag_modified
 
 from .. import config
 from ..auth import require_active
@@ -406,6 +407,7 @@ def today_view(db: Session = Depends(get_db), user: User = Depends(require_activ
         "deposits": _deposits(db, owner.id, clients, t_iso) if not staff else [],
         "owed": unpaid_invoices(db, owner.id, t) if finance else [],
         "cook": cook_summary(db, owner, t_iso),
+        "lists": day_summary(db, owner, t_iso),
         "jots": [{"id": j.id, "text": j.text} for j in db.query(Jot).filter(Jot.user_id == owner.id).order_by(Jot.id.asc()).limit(50)],
         "assistant": status_for(user),
     }
@@ -605,11 +607,13 @@ def job_page(job_id: int, db: Session = Depends(get_db), user: User = Depends(re
            .order_by(ShoppingList.id.asc()).first())
     pg = _page(db, owner.id, bk.id)
     client = db.get(Client, bk.client_id) if bk.client_id else None
+    mates = _mates(db, owner, bk)
     db.commit()
     if not _finance(user):
         detail = {**detail, "invoice": None}
     return {
         "job": detail,
+        "mates": mates,
         "lines": menu_lines(inv),
         "shopping": to_dict(lst) if lst else None,
         "page": {"prep": list(pg.prep or []), "memo": pg.memo or "", "ticks": list(pg.ticks or [])} if pg else {"prep": [], "memo": "", "ticks": []},
@@ -648,20 +652,30 @@ PREP_ALWAYS = ("Portion & label containers", "Pack cool bags", "Clean down")
 def job_suggestions(job_id: int, db: Session = Depends(get_db), user: User = Depends(require_active)):
     """What to put on this job's shopping and prep lists: ingredients from recipes that match the dishes on its invoice,
     things bought before (with the shop they came from), the price book, and prep from earlier jobs."""
+    owner = _owner(db, user)
+    bk = get_owned(db, Booking, job_id, owner.id)
+    return _suggest(db, owner, [bk])
+
+
+def _suggest(db: Session, owner: User, bks: list[Booking]) -> dict:
+    """Suggestions for one job (its Job page) or every job on one day (the day's lists): the dishes on their invoices and
+    menus, the ingredients of recipes that match those dishes, things bought before, the price book, prep from earlier
+    jobs, and the shops to choose from (supplier prices first, then the shops used on lists before)."""
     from .jobs import invoice_for, service_of, setup_for
 
-    owner = _owner(db, user)
     uid = owner.id
-    bk = get_owned(db, Booking, job_id, uid)
-    inv = invoice_for(db, uid, bk)
-    dishes = []
-    for ln in menu_lines(inv):
-        if ln["dish"] and ln["dish"].lower() not in [d.lower() for d in dishes]:
-            dishes.append(ln["dish"])
-    for m in bk.menu or []:
-        n = str((m or {}).get("name") or "").strip()
+    dishes: list[str] = []
+
+    def add_dish(n: str):
+        n = (n or "").strip()
         if n and n.lower() not in [d.lower() for d in dishes]:
             dishes.append(n)
+
+    for bk in bks:
+        for ln in menu_lines(invoice_for(db, uid, bk)):
+            add_dish(ln["dish"])
+        for m in bk.menu or []:
+            add_dish(str((m or {}).get("name") or ""))
     suppliers = {s.id: s.name for s in db.query(Supplier).filter(Supplier.user_id == uid).all()}
     prices = db.query(SupplierPrice).filter(SupplierPrice.user_id == uid).all()
     shop_of = {}
@@ -669,8 +683,12 @@ def job_suggestions(job_id: int, db: Session = Depends(get_db), user: User = Dep
         shop_of.setdefault(p.item_name.strip().lower(), suppliers.get(p.supplier_id, ""))
     # Things bought before, most often first, remembering which shop they came from.
     seen: dict[str, dict] = {}
+    shop_count: dict[str, int] = {}
     for lst in db.query(ShoppingList).filter(ShoppingList.user_id == uid).order_by(ShoppingList.id.desc()).limit(80).all():
         for it in lst.items or []:
+            s = str(it.get("shop") or "").strip()
+            if s and s.lower() != "anywhere":
+                shop_count[s] = shop_count.get(s, 0) + 1
             n = str(it.get("name") or "").strip()
             if not n:
                 continue
@@ -679,6 +697,13 @@ def job_suggestions(job_id: int, db: Session = Depends(get_db), user: User = Dep
             row["count"] += 1
             if not row["s"] and (it.get("shop") or "").strip() and it.get("shop") != "Anywhere":
                 row["s"] = it["shop"].strip()
+    shops: list[str] = []
+    low: set[str] = set()
+    for s in sorted(suppliers.values(), key=lambda x: (x or "").lower()) + [k for k, _ in sorted(shop_count.items(), key=lambda kv: -kv[1])]:
+        s = (s or "").strip()
+        if s and s.lower() != "anywhere" and s.lower() not in low:
+            low.add(s.lower())
+            shops.append(s)
     shop: list[dict] = []
     have = set()
 
@@ -705,13 +730,14 @@ def job_suggestions(job_id: int, db: Session = Depends(get_db), user: User = Dep
         add_shop(p.item_name, suppliers.get(p.supplier_id, ""), "Price book")
     # Prep: from earlier jobs of the same service (newest first), then the steps every job needs.
     setup = setup_for(db, owner)
-    svc_name = service_of(setup, bk).get("name", "")
+    svc_names = {service_of(setup, bk).get("name", "") for bk in bks}
+    mine = [bk.id for bk in bks] or [0]
     prep, pseen = [], set()
-    others = (db.query(JobPage).filter(JobPage.user_id == uid, JobPage.booking_id != bk.id).order_by(JobPage.id.desc()).limit(40).all())
-    bks = {b.id: b for b in db.query(Booking).filter(Booking.user_id == uid, Booking.id.in_([p.booking_id for p in others] or [0])).all()}
+    others = (db.query(JobPage).filter(JobPage.user_id == uid, JobPage.booking_id.notin_(mine)).order_by(JobPage.id.desc()).limit(40).all())
+    obks = {b.id: b for b in db.query(Booking).filter(Booking.user_id == uid, Booking.id.in_([p.booking_id for p in others] or [0])).all()}
     for pg in others:
-        ob = bks.get(pg.booking_id)
-        same = ob is not None and service_of(setup, ob).get("name", "") == svc_name
+        ob = obks.get(pg.booking_id)
+        same = ob is not None and service_of(setup, ob).get("name", "") in svc_names
         for it in pg.prep or []:
             n = str(it.get("n") or "").strip()
             if n and n.lower() not in pseen:
@@ -721,7 +747,296 @@ def job_suggestions(job_id: int, db: Session = Depends(get_db), user: User = Dep
         if n.lower() not in pseen:
             pseen.add(n.lower())
             prep.append({"n": n, "src": "Every job"})
-    return {"dishes": dishes, "shop": shop[:120], "prep": prep[:60]}
+    return {"dishes": dishes, "shop": shop[:120], "prep": prep[:60], "shops": shops[:40]}
+
+
+# ───────────────────────────── one list per day ─────────────────────────────
+# When several jobs have their shopping (or prep) on the same day, the day's lists show them as one: the same thing for
+# two jobs is one line to tick. Each job keeps its own list underneath (the one on its Job page); things for the day as a
+# whole go on that day's own list (a shopping list with the date and no job, which the classic Shopping page shows too).
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9£.\s]", " ", (s or "").lower())).strip()
+
+
+def _day_steps(db: Session, owner: User, lo: _date, hi: _date) -> tuple[list[dict], dict]:
+    """Every step day (shop, prep, others) from `lo` to `hi`, with its job: the same jobs the Diary shows for those days
+    (its range rule), their plans made if missing."""
+    from .jobs import MAX_BEFORE, _jobs_between, ensure_plan, setup_for
+
+    setup = setup_for(db, owner)
+    a, b = lo.isoformat(), hi.isoformat()
+    out = []
+    for bk in _jobs_between(db, owner.id, (lo - timedelta(days=7)).isoformat(), (hi + timedelta(days=MAX_BEFORE + 1)).isoformat()):
+        ensure_plan(db, owner, bk, setup)
+        for st in (bk.job_plan or {}).get("steps") or []:
+            for se in st.get("sessions") or []:
+                d = se.get("day") or ""
+                if a <= d <= b:
+                    out.append({"day": d, "kind": st.get("kind") or "custom", "name": st.get("name") or "",
+                                "time": se.get("time") or "", "auto": bool(se.get("auto")), "bk": bk})
+    return out, setup
+
+
+def _standalone(q):
+    return q.filter(or_(ShoppingList.booking_id.is_(None), ShoppingList.booking_id == 0))
+
+
+def _day_data(db: Session, owner: User, day: str) -> dict:
+    from .jobs import _names as job_names, plan_days, service_of, who_of
+
+    d = _date.fromisoformat(day)
+    steps, setup = _day_steps(db, owner, d, d)
+    names = job_names(db, owner.id)
+    ids = sorted({s["bk"].id for s in steps}) or [0]
+    pages = {pg.booking_id: pg for pg in db.query(JobPage).filter(JobPage.user_id == owner.id, JobPage.booking_id.in_(ids)).all()}
+    first_list: dict[int, ShoppingList] = {}
+    for lst in (db.query(ShoppingList).filter(ShoppingList.user_id == owner.id, ShoppingList.booking_id.in_(ids))
+                .order_by(ShoppingList.id.asc()).all()):
+        first_list.setdefault(lst.booking_id, lst)
+    jobs: dict[int, dict] = {}
+    for s in sorted(steps, key=lambda s: (s["time"] or "99:99", s["bk"].id)):
+        bk = s["bk"]
+        svc = service_of(setup, bk)
+        cat = svc.get("category", "")
+        pg = pages.get(bk.id)
+        j = jobs.get(bk.id)
+        if j is None:
+            pd = plan_days(bk)
+            lst = first_list.get(bk.id)
+            j = jobs[bk.id] = {"id": bk.id, "who": who_of(bk, names), "service": svc.get("name", ""), "category": cat,
+                               "date": pd[0] if pd else (bk.date or ""), "day_label": svc.get("day_label", ""),
+                               "steps": [], "shop": False, "prep": False, "cook": False,
+                               "list": to_dict(lst) if lst else None, "prep_list": list(pg.prep or []) if pg else []}
+        key = f"{s['kind']}|{s['name']}|{day}"
+        cook = s["kind"] == "prep" and cat == "delivered"
+        j["steps"].append({"kind": s["kind"], "label": "Cook" if cook else s["name"], "tick": key,
+                           "ticked": bool(pg and key in (pg.ticks or [])), "time": s["time"], "auto": s["auto"]})
+        if s["kind"] == "shop":
+            j["shop"] = True
+        elif cook:
+            j["cook"] = True
+        elif s["kind"] == "prep":
+            j["prep"] = True
+    day_lists = _standalone(db.query(ShoppingList).filter(ShoppingList.user_id == owner.id, ShoppingList.shop_date == day)).order_by(ShoppingList.id.asc()).all()
+    return {"day": day, "jobs": list(jobs.values()), "day_lists": [to_dict(l) for l in day_lists]}
+
+
+def day_summary(db: Session, owner: User, day: str) -> dict | None:
+    """For Today: who the day's shopping and prep are for, and how much is left (the same thing for two jobs counts once,
+    as on the day's lists)."""
+    data = _day_data(db, owner, day)
+    shop = [j for j in data["jobs"] if j["shop"]]
+    prep = [j for j in data["jobs"] if j["prep"]]
+    loose = [l for l in data["day_lists"] if l.get("items")]
+    if not shop and not prep and not loose:
+        return None
+    left_shop: set = set()
+    for items in [(j["list"] or {}).get("items") or [] for j in shop] + [l.get("items") or [] for l in loose]:
+        for it in items:
+            if not it.get("purchased") and _norm(it.get("name", "")):
+                left_shop.add(((it.get("shop") or "").strip().lower() or "anywhere", _norm(it.get("name", ""))))
+    left_prep = {_norm(it.get("n", "")) for j in prep for it in j["prep_list"] if not it.get("done") and _norm(it.get("n", ""))}
+    return {"day": day, "shop": [j["who"] for j in shop], "prep": [j["who"] for j in prep],
+            "to_buy": len(left_shop), "to_prep": len(left_prep)}
+
+
+@router.get("/day/{day}")
+def day_lists(day: str, db: Session = Depends(get_db), user: User = Depends(require_active)):
+    """Everything to buy and prep on one day, for every job whose shop or prep day it is, plus the day's own list."""
+    owner = _owner(db, user)
+    if not _valid_day(day):
+        raise HTTPException(422, "Pick a day")
+    data = _day_data(db, owner, day)
+    data["cook"] = cook_summary(db, owner, day)
+    db.commit()
+    return data
+
+
+@router.get("/day/{day}/suggest")
+def day_suggestions(day: str, db: Session = Depends(get_db), user: User = Depends(require_active)):
+    owner = _owner(db, user)
+    if not _valid_day(day):
+        raise HTTPException(422, "Pick a day")
+    d = _date.fromisoformat(day)
+    steps, _ = _day_steps(db, owner, d, d)
+    bks = list({s["bk"].id: s["bk"] for s in steps if s["kind"] in ("shop", "prep")}.values())
+    out = _suggest(db, owner, bks)
+    db.commit()
+    return out
+
+
+def _mates(db: Session, owner: User, bk: Booking) -> dict:
+    """The other jobs that share this job's shop (or prep) days, so its page can point at the one list for that day."""
+    from .jobs import _names as job_names, service_of, who_of
+
+    mine: dict[str, set] = {"shop": set(), "prep": set()}
+    for st in (bk.job_plan or {}).get("steps") or []:
+        if st.get("kind") in mine:
+            for se in st.get("sessions") or []:
+                if _valid_day(se.get("day") or ""):
+                    mine[st["kind"]].add(se["day"])
+    out: dict[str, list] = {"shop": [], "prep": []}
+    days = sorted(mine["shop"] | mine["prep"])
+    if not days:
+        return out
+    lo, hi = _date.fromisoformat(days[0]), _date.fromisoformat(days[-1])
+    steps, setup = _day_steps(db, owner, lo, min(hi, lo + timedelta(days=120)))
+    names = job_names(db, owner.id)
+    for kind in ("shop", "prep"):
+        for day in sorted(mine[kind]):
+            who: list[str] = []
+            for s in steps:
+                ob = s["bk"]
+                if s["day"] != day or s["kind"] != kind or ob.id == bk.id:
+                    continue
+                if kind == "prep" and service_of(setup, ob).get("category") == "delivered":
+                    continue    # cooked on the cook day, not on a prep list
+                n = who_of(ob, names)
+                if n not in who:
+                    who.append(n)
+            if who:
+                out[kind].append({"day": day, "who": who})
+    return out
+
+
+# ───────────────────────────── small list changes ─────────────────────────────
+# A page changes a list with a few "set this" operations, applied in order and the same way as in the browser
+# (frontend/src/next/lists.jsx): add an item (once: the browser makes its id, so a replay adds nothing twice), set its
+# fields, or take it off. Lists are named by id, by job (its first list, made on the first item) or by day (that day's
+# own list). Something already gone is skipped, so changes made with no signal replay safely later.
+def _txt(v, n: int) -> str:
+    return ("" if v is None else str(v)).strip()[:n]
+
+
+def _clean_add(kind: str, a: dict) -> dict:
+    from secrets import token_hex
+
+    if kind == "prep":
+        return {"id": _txt(a.get("id"), 40) or token_hex(4), "n": _txt(a.get("n"), 300), "done": False}
+    it = {"id": _txt(a.get("id"), 40) or token_hex(4), "name": _txt(a.get("name"), 200), "qty": _txt(a.get("qty"), 20),
+          "unit": _txt(a.get("unit"), 20), "shop": _txt(a.get("shop"), 80) or "Anywhere", "purchased": False}
+    if _txt(a.get("note"), 300):
+        it["note"] = _txt(a.get("note"), 300)
+    return it
+
+
+def _clean_set(kind: str, s: dict) -> dict:
+    out: dict = {}
+    if kind == "prep":
+        if "done" in s:
+            out["done"] = bool(s["done"])
+        if "n" in s and _txt(s["n"], 300):
+            out["n"] = _txt(s["n"], 300)
+        return out
+    if "purchased" in s:
+        out["purchased"] = bool(s["purchased"])
+    if "name" in s and _txt(s["name"], 200):
+        out["name"] = _txt(s["name"], 200)
+    if "shop" in s:
+        out["shop"] = _txt(s["shop"], 80) or "Anywhere"
+    if "qty" in s:
+        out["qty"] = _txt(s["qty"], 20)
+    if "unit" in s:
+        out["unit"] = _txt(s["unit"], 20)
+    return out
+
+
+def apply_list_op(kind: str, items: list | None, op: dict) -> list:
+    items = list(items or [])
+    if isinstance(op.get("add"), dict):
+        it = _clean_add(kind, op["add"])
+        if not it.get("n" if kind == "prep" else "name") or any(str(x.get("id")) == it["id"] for x in items):
+            return items
+        return items + [it]
+    ref = _txt(op.get("item"), 40)
+    if op.get("remove"):
+        return [x for x in items if str(x.get("id")) != ref]
+    if isinstance(op.get("set"), dict):
+        s = _clean_set(kind, op["set"])
+        return [{**x, **s} if str(x.get("id")) == ref else x for x in items]
+    return items
+
+
+@router.post("/list-items")
+def list_items(payload: dict = Body(...), db: Session = Depends(get_db), user: User = Depends(require_active)):
+    """{ops: [{kind: "shop"|"prep", list|job|day, add: {...} | item + set: {...} | item + remove: true}]}. Returns the
+    lists and prep lists it changed."""
+    from .jobs import _names as job_names, service_of, setup_for, who_of
+
+    owner = _owner(db, user)
+    ops = payload.get("ops")
+    if not isinstance(ops, list) or not ops:
+        raise HTTPException(422, "Nothing to change")
+    if len(ops) > 300:
+        raise HTTPException(422, "Too many changes at once")
+    bks: dict[int, Booking | None] = {}
+    touched: dict[int, ShoppingList] = {}
+    pages: dict[int, JobPage] = {}
+
+    def booking(v) -> Booking | None:
+        try:
+            jid = int(v)
+        except (TypeError, ValueError):
+            return None
+        if jid not in bks:
+            b = db.get(Booking, jid)
+            bks[jid] = b if b and b.user_id == owner.id else None
+        return bks[jid]
+
+    for op in ops:
+        if not isinstance(op, dict):
+            continue
+        adding = isinstance(op.get("add"), dict)
+        if op.get("kind") == "prep":
+            bk = booking(op.get("job"))
+            if not bk:
+                continue
+            pg = pages.get(bk.id) or _page(db, owner.id, bk.id, create=True)
+            pages[bk.id] = pg
+            pg.prep = apply_list_op("prep", pg.prep, op)
+            flag_modified(pg, "prep")
+            continue
+        lst = None
+        if op.get("list") is not None:
+            try:
+                lst = db.get(ShoppingList, int(op["list"]))
+            except (TypeError, ValueError):
+                lst = None
+            if lst and lst.user_id != owner.id:
+                lst = None
+        elif op.get("job") is not None:
+            bk = booking(op.get("job"))
+            if not bk:
+                continue
+            lst = (db.query(ShoppingList).filter(ShoppingList.user_id == owner.id, ShoppingList.booking_id == bk.id)
+                   .order_by(ShoppingList.id.asc()).first())
+            if not lst and adding:
+                setup = setup_for(db, owner)
+                shop_day = next((se.get("day") for st in (bk.job_plan or {}).get("steps") or [] if st.get("kind") == "shop"
+                                 for se in st.get("sessions") or [] if se.get("day")), "")
+                who = who_of(bk, job_names(db, owner.id)).split(" ")[0]
+                lst = ShoppingList(user_id=owner.id, booking_id=bk.id, title=f"{who} · {service_of(setup, bk).get('name', '')}".strip(" ·")[:200],
+                                   shop_date=shop_day or "", items=[])
+                db.add(lst)
+                db.flush()
+        elif op.get("day"):
+            day = str(op.get("day"))[:10]
+            if not _valid_day(day):
+                continue
+            lst = _standalone(db.query(ShoppingList).filter(ShoppingList.user_id == owner.id, ShoppingList.shop_date == day)).order_by(ShoppingList.id.asc()).first()
+            if not lst and adding:
+                dd = _date.fromisoformat(day)
+                lst = ShoppingList(user_id=owner.id, booking_id=None, title=f"Shopping · {dd:%a} {dd.day} {dd:%b}", shop_date=day, items=[])
+                db.add(lst)
+                db.flush()
+        if not lst:
+            continue
+        lst.items = apply_list_op("shop", lst.items, op)
+        flag_modified(lst, "items")
+        touched[lst.id] = lst
+    db.commit()
+    return {"lists": [to_dict(l) for l in touched.values()],
+            "pages": {str(k): {"prep": list(v.prep or [])} for k, v in pages.items()}}
 
 
 # ───────────────────────────── cook day ─────────────────────────────

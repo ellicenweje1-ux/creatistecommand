@@ -13,7 +13,7 @@ import { Icon, Spinner, toast, toastErr } from '../ui'
 import { Box, Btn, Btns, Empty, H1, Lede, Sec, at, dayLong, first, isoOf, monthLong, plus, todayIso } from './kit'
 import { toolOn } from './modules'
 import { HoldSheet } from './sheets'
-import { EntryRow } from './Today'
+import { EntryRow, dayHasLists } from './Today'
 
 const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const ORDER = { day: 0, held: 1, shop: 2, prep: 3, custom: 3, block: 4, calendar: 4, todo: 5 }
@@ -127,6 +127,7 @@ export default function NextDiary() {
             )) : <Empty>Nothing on this day yet.</Empty>}
           </Box>
           <Btns>
+            {dayHasLists(selEntries, user) ? <Btn size="sm" variant="gold" icon="cart" onClick={() => navigate(`/app/day/${sel}`)} data-open-day>Shopping &amp; prep list</Btn> : null}
             {cook ? <Btn size="sm" variant="gold" icon="knife" onClick={() => navigate(`/app/cook/${sel}`)} data-open-cook>Open the cook day</Btn> : null}
             <Btn size="sm" icon="flag" onClick={() => setHold(true)} data-hold-day>Hold this date</Btn>
             {invoices ? <Btn size="sm" icon="coins" onClick={() => setInvoiceDay(sel)} data-invoice-day>Invoice for this day</Btn> : null}
