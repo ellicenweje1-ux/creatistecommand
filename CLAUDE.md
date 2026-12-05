@@ -1166,6 +1166,18 @@ Command** (matched by the email used on invoices); the £15 is **non-refundable,
   `/batchfully-made-price-list` (node Playwright `page.pdf` preferCSSPageSize + printBackground; Python playwright isn't installed in a fresh
   container). Text identical to her file, 1 A4 page; the `?v=` build id busts her cached copy.
 
+- **Clean Dream hero photos + video reel (2026-12-05).** Her five bowl photos (`site/public/photos/clean-dream-{four,steak-pair,
+  beef-bulgur,three,feta-pair}.jpg`, ≤1800px q82) now crossfade every 5 s across the top of `/cleandream` (`CLEAN_DREAM.slides`, `HeroSlides`
+  in `CleanDream.jsx`, `.cd-slide` / `.cd-shade` in `index.css`): on a phone the photo fills the top 64% of the hero and fades into black under
+  the words; from desktop it sits on the right 60%. `CLEAN_DREAM.photo` is now the four-box shot; four of them joined `GALLERY.photos`
+  (beef-bulgur was already there as `clean-dream-box.jpg`). **Videos: she has 3, too big to attach.** `site/src/videoreel.jsx` (`VideoReel`) is
+  built and verified (Playwright 30/30 with stand-in clips): ONE video plays at a time, then the next, then round again (her rule: consecutive,
+  never simultaneous); muted autoplay only while on screen (pauses when scrolled away), sound button, tap to pause, top bars jump to a video,
+  reduced motion waits for a tap; 9:16 frame capped at 78svh. The section under the hero ("In the kitchen", `CLEAN_DREAM.reel`) stays hidden
+  while **`CLEAN_DREAM.videos` is `[]`**. When the videos arrive: `scripts/make_video.sh <file> clean-dream-1 [max seconds]` (H.264 long side
+  1280, 30fps, AAC 96k, faststart + a poster jpg into `site/public/videos/`; Cloudflare Pages refuses files over 25 MB) for each, then list
+  `{ src: '/videos/clean-dream-1.mp4', poster: '/videos/clean-dream-1.jpg' }` ×3 in `CLEAN_DREAM.videos`. Playwright's chromium here does play
+  H.264 MP4. Getting them from her: send each to herself on WhatsApp (it shrinks them), save from WhatsApp, attach; or trim in Photos.
 - **Soulfood Friday 2.0 flyer on What's Up (sixteenth batch):** her flyer (`site/public/flyers/soulfood-friday-2.webp`, 1080x1350) now has a **featured block** on
   `/whats-up` (`Featured` in `WhatsOn.jsx`, `[data-featured="pop-up"]`, id `pop-up` so the nav "Pop-ups & events" link still lands): flyer beside the details, the
   flyer itself and the gold **"RSVP now"** button both link to her Partiful page (`NOW.items[1].cta.href`, new tab, `rel=noreferrer`). **Time and location are marked

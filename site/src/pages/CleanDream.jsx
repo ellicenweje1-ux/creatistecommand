@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { CLEAN_DREAM, CONTACT, SETTINGS } from '../content/site.js'
 import { Arrow, Button, Eyebrow, Heading, Reveal, Section, asset } from '../ui.jsx'
 import { REORDER_KEY, getCustomer, prefill } from '../account.js'
+import VideoReel from '../videoreel.jsx'
 
 const money = (n) => `£${Number(n || 0).toFixed(2)}`
 const API = SETTINGS.apiBase && SETTINGS.enquiryToken ? `${SETTINGS.apiBase}/api/public/preorder` : ''
@@ -147,6 +148,34 @@ function Builder({ item, onAdd, boxCount }) {
   )
 }
 
+/* Her photos crossfade across the top. On a phone they fill the hero behind the words; from desktop they sit
+   on the right so more of each (portrait) photo shows. */
+function HeroSlides() {
+  const slides = CLEAN_DREAM.slides?.length ? CLEAN_DREAM.slides : [{ src: CLEAN_DREAM.photo, pos: '50% 50%' }]
+  const [i, setI] = useState(0)
+  useEffect(() => {
+    if (slides.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const t = setInterval(() => setI((n) => (n + 1) % slides.length), CLEAN_DREAM.interval || 5000)
+    return () => clearInterval(t)
+  }, [slides.length])
+  return (
+    <>
+      <div className="absolute inset-x-0 top-0 h-[64%] lg:inset-y-0 lg:left-[40%] lg:h-auto" data-hero-slide={i}>
+        {slides.map((sl, n) => (
+          <img key={sl.src} src={asset(sl.src)} alt="" loading={n ? 'lazy' : 'eager'} style={{ objectPosition: sl.pos || '50% 50%' }}
+            className={`cd-slide absolute inset-0 h-full w-full object-cover ${n === i ? 'is-active' : ''}`} data-slide={n} />
+        ))}
+        <div className="cd-shade absolute inset-0" />
+      </div>
+      {slides.length > 1 ? (
+        <div className="absolute bottom-8 right-5 z-10 flex gap-2 sm:right-8 lg:right-12" aria-hidden="true">
+          {slides.map((_, n) => <span key={n} className={`h-px transition-all duration-700 ${n === i ? 'w-8 bg-gold' : 'w-4 bg-ivory/30'}`} />)}
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 export default function CleanDream() {
   const [params] = useSearchParams()
   const [menu, setMenu] = useState(CLEAN_DREAM.menu)
@@ -267,8 +296,8 @@ export default function CleanDream() {
 
   return (
     <>
-      <section className="relative overflow-hidden pt-40 pb-20">
-        <div className="absolute inset-0"><img src={asset(CLEAN_DREAM.photo)} alt="" className="h-full w-full object-cover object-center opacity-30" /><div className="absolute inset-0 bg-gradient-to-b from-ink/70 via-ink/80 to-ink" /></div>
+      <section className="relative flex min-h-[88svh] items-end overflow-hidden pt-40 pb-20 lg:items-center" data-cd-hero>
+        <HeroSlides />
         <div className="relative mx-auto w-full max-w-page px-5 sm:px-8 lg:px-12">
           <Reveal><Eyebrow>{CLEAN_DREAM.eyebrow}</Eyebrow></Reveal>
           <Reveal delay={1}><Heading as="h1" size="xl" className="mt-5">{CLEAN_DREAM.title}</Heading></Reveal>
@@ -278,6 +307,20 @@ export default function CleanDream() {
           {params.get('cancelled') ? <Reveal delay={3}><p className="mt-6 inline-block border border-gold/40 px-4 py-2 font-body text-[13px] text-gold-light">Payment was cancelled, so nothing was ordered. Build your bowls again below whenever you’re ready.</p></Reveal> : null}
         </div>
       </section>
+
+      {CLEAN_DREAM.videos?.length ? (
+        <Section ground="ink" id="videos" tight className="border-t border-ink-3">
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <Reveal><Eyebrow>{CLEAN_DREAM.reel.eyebrow}</Eyebrow></Reveal>
+              <Reveal delay={1}><Heading className="mt-5">{CLEAN_DREAM.reel.title}</Heading></Reveal>
+              <Reveal delay={2}><p className="lede mt-6 max-w-md text-ivory/75">{CLEAN_DREAM.reel.body}</p></Reveal>
+              <Reveal delay={3} className="mt-8 hidden lg:block"><Button href="#order">Build your bowl <Arrow /></Button></Reveal>
+            </div>
+            <Reveal delay={1} className="lg:col-span-7"><VideoReel videos={CLEAN_DREAM.videos} /></Reveal>
+          </div>
+        </Section>
+      ) : null}
 
       <Section ground="linen" tight>
         <ol className="grid border-l border-t border-sand sm:grid-cols-2 lg:grid-cols-4">
