@@ -460,10 +460,21 @@ export function Faq() {
       </Section>
       <Section heading="Can I just invoice, and have the rest planned for me?">
         <p>
-          Yes. Every job starts from an invoice. Save it with the service, the day and the time, and the job lands
-          on your calendar with its shopping and prep on a suggested day, ready for you to give them your own day and
-          time, inside the windows you set for each service. The same calendar shows on your phone, and pop-up notifications tell you about new date
+          Yes. Every job starts from an invoice. Save it with the client, the service, the day and the time, and the job
+          lands on your calendar with its shopping, prep and cook days: each starts on a suggested day from your settings
+          and you can pick any other day on the invoice itself, which then tells you exactly where the job sits in your
+          Diary. A new client can be added right from the invoice. Lines fill themselves in as you type, from your menus and
+          what you have charged before. The calendar is colour-coded (paid, not paid yet, shop, prep and more) and the
+          same colours can go to your iPhone, and pop-up notifications tell you about new date
           requests, orders, reviews and enquiries, and remind you before each shop, prep and job.
+        </p>
+      </Section>
+      <Section heading="Can I choose which tools I see?">
+        <p>
+          Yes. In the new Command you link your website first (its enquiry form, menus and price list, services, date
+          requests, order pages and reviews feed straight in), then switch on only the tools your business uses. The rest are
+          off, not hidden in a menu, and every job has one page that holds its days, menu, shopping list, route and prep.
+          When several jobs shop or prep on the same day, one list covers them all, so you tick each thing once.
         </p>
       </Section>
       <Section heading="Can my customers have an account on my website?">
@@ -481,7 +492,9 @@ export function Faq() {
           is a read-off, and paid orders land on your calendar and in your inbox. Payments go to your own Stripe
           account, not ours. A pop-up gets its own order page with a closing time and an optional limit on boxes,
           and a kitchen list adds up every portion for the night. After it closes, a private link lets the people you
-          choose still order, while the public page stays closed.
+          choose still order, while the public page stays closed. A page can run a sale price that ends on a set date,
+          offer several collection points with their own time slots, and “Email everyone” sends each customer an update
+          about their order (a time slot, a change of plan) in one go.
         </p>
       </Section>
       <Section heading="What if I delete something by mistake?">

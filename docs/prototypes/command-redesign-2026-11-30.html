@@ -1,0 +1,1035 @@
+<title>Command Redesign Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday work tool, her own brand, calm and quick
+   IDEA the Command as a chef's order pad: one job ticket holds everything from enquiry to delivery
+   PICTURE the working app itself, phone-shaped, opening on a real Monday of her business
+   COLOUR true black ground, ivory ink, gold #BFA987 leading, sage for done, amber for waiting
+   TYPE Playfair Display for titles and the wordmark + Outfit for everything else
+   LAYOUT phone: the app fills the screen with five tabs; laptop: guide column left, the app in a phone frame right */
+:root{color-scheme:dark;--bg:#000;--card:#110f0c;--card2:#17140f;--line:#2a251d;--line2:#3a332a;--gold:#BFA987;--gold2:#d9c8a8;--ink:#FFFBF5;--mute:rgba(255,251,245,.66);--faint:rgba(255,251,245,.42);--sage:#9cc49a;--amber:#e3ad62;--red:#e58b7b;--paper:#0b0a08}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 'Outfit',system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+a{color:var(--gold)}
+.stage{height:100%;display:flex;justify-content:center}
+.guide{display:none}
+.device{position:relative;width:100%;height:100%;max-width:560px;background:var(--bg);overflow:hidden}
+#app{position:absolute;inset:0;display:flex;flex-direction:column}
+@media(min-width:900px){
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 410px;gap:56px;max-width:1160px;margin:0 auto;padding:28px max(4vw,16px);align-items:center;overflow:auto;background:#0c0a08}
+body{background:#0c0a08}
+.guide{display:block;align-self:center}
+.device{height:min(860px,calc(100vh - 56px));border-radius:38px;border:1px solid var(--line2);box-shadow:0 0 0 9px #000,0 0 0 10px var(--line)}
+}
+.ribbon{display:flex;align-items:center;gap:8px;background:var(--gold);color:#0c0a08;font-size:13px;padding:5px 12px;padding-top:calc(5px + env(safe-area-inset-top,0px))}
+@media(min-width:900px){.ribbon{padding-top:12px}}
+.ribbon b{font-weight:600}
+.ribbon .sp{flex:1}
+.ribbon button{background:#0c0a08;color:var(--gold);border:0;border-radius:999px;padding:3px 10px;font-size:13px}
+.top{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);min-height:56px}
+.top h2{font:600 19px 'Playfair Display',serif;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;flex:none}
+.brand{display:flex;align-items:center;gap:9px;flex:1}
+.brand .w1{display:block;font:600 11px 'Playfair Display',serif;letter-spacing:.2em;color:var(--gold)}
+.brand .w2{display:block;font:italic 500 16px 'Playfair Display',serif;letter-spacing:.32em;line-height:1}
+.main{flex:1;position:relative;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 110px}
+.lb{width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left;color:inherit}
+.icb{width:36px;height:36px;border-radius:10px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;color:var(--gold);flex:none}
+details.card summary{list-style:none}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary::after{content:' +';color:var(--gold)}
+details.card[open] summary::after{content:' \2212'}
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid var(--line);background:#000;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
+.tab{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0 5px;font-size:12px;color:var(--faint);position:relative}
+.tab.on{color:var(--gold)}
+.tab .bd{position:absolute;top:3px;left:calc(50% + 6px);background:var(--gold);color:#0c0a08;font-size:11px;font-weight:600;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;padding:0 5px}
+.fab{position:absolute;right:16px;bottom:calc(74px + env(safe-area-inset-bottom,0px));width:54px;height:54px;border-radius:50%;background:var(--gold);color:#0c0a08;border:0;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.6);z-index:20}
+h1{font:600 30px/1.1 'Playfair Display',serif;letter-spacing:-.01em;margin:6px 0 4px}
+.lede{color:var(--mute);margin:0 0 14px}
+.sec{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:14px;color:var(--mute);font-weight:500;margin:20px 0 8px}
+.sec a,.sec button{font-size:14px;background:none;border:0;color:var(--gold);padding:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.card.tap{display:block;width:100%;text-align:left}
+.card.gold{border-color:rgba(191,169,135,.55);background:linear-gradient(160deg,#1b170f,#110f0c)}
+.row{display:flex;align-items:center;gap:12px}
+.row .grow{flex:1}
+.t1{font-weight:500}
+.t2{font-size:14px;color:var(--mute)}
+.t3{font-size:13px;color:var(--faint)}
+.big{font:600 26px 'Playfair Display',serif;color:var(--gold);white-space:nowrap}
+.btn{min-height:44px;border-radius:12px;padding:0 16px;font-weight:500;font-size:15px;border:1px solid var(--line2);background:var(--card2);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.gold{background:var(--gold);border-color:var(--gold);color:#0c0a08}
+.btn.ghost{background:transparent}
+.btn.sm{min-height:36px;font-size:14px;padding:0 12px;border-radius:10px}
+.btn.wide{width:100%}
+.btn.danger{color:var(--red)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;border:1px solid var(--line2);font-size:13px;background:var(--card2);color:var(--ink);white-space:nowrap}
+.chip.gold{border-color:rgba(191,169,135,.55);color:var(--gold)}
+.chip.on{background:var(--gold);color:#0c0a08;border-color:var(--gold)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.badge{display:inline-block;font-size:12px;font-weight:500;padding:2px 8px;border-radius:999px;white-space:nowrap;border:1px solid var(--line2);color:var(--mute)}
+.badge.paid{color:var(--sage);border-color:rgba(156,196,154,.45)}
+.badge.wait{color:var(--amber);border-color:rgba(227,173,98,.45)}
+.badge.new{background:var(--gold);color:#0c0a08;border-color:var(--gold)}
+.badge.gold{color:var(--gold);border-color:rgba(191,169,135,.5)}
+.inp{width:100%;min-height:48px;border-radius:12px;border:1px solid var(--line2);background:var(--paper);color:var(--ink);font:16px 'Outfit',sans-serif;padding:0 14px}
+textarea.inp{padding:12px 14px;min-height:92px;resize:vertical;line-height:1.45}
+.inp:focus{outline:none;border-color:var(--gold)}
+label.lab{display:block;font-size:14px;color:var(--mute);margin:12px 0 6px}
+.sw{width:48px;height:30px;border-radius:999px;background:#2b261f;border:0;position:relative;flex:none;padding:0}
+.sw::after{content:'';position:absolute;top:4px;left:4px;width:22px;height:22px;border-radius:50%;background:#8a8172;transition:left .18s}
+.sw.on{background:var(--gold)}
+.sw.on::after{left:22px;background:#0c0a08}
+.sw.lock{opacity:.5}
+.tick{width:28px;height:28px;border-radius:9px;border:1.5px solid rgba(191,169,135,.65);background:none;flex:none;display:grid;place-items:center;padding:0;color:#0c0a08}
+.tick.on{background:var(--gold);border-color:var(--gold)}
+.item{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border-bottom:0}
+.item .txt{flex:1;background:none;border:0;text-align:left;padding:0}
+.item.done .txt{color:var(--faint);text-decoration:line-through}
+.x{background:none;border:0;color:var(--faint);width:32px;height:32px;display:grid;place-items:center;flex:none}
+.group{font-size:13px;color:var(--gold);margin:12px 0 2px;font-weight:500}
+.sug{margin-top:6px;border:1px solid var(--line2);border-radius:12px;overflow:hidden;background:var(--paper)}
+.sug:empty{display:none}
+.sug button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 12px;border:0;border-bottom:1px solid var(--line);background:none;font-size:15px}
+.sug button:last-child{border-bottom:0}
+.sug button:first-child{background:#17140f}
+.sug .nm{flex:1}
+.sug .src{font-size:12px;color:var(--gold);white-space:nowrap}
+.sug .pr{white-space:nowrap;color:var(--mute);font-size:14px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.stepper{display:flex;align-items:center;border:1px solid var(--line2);border-radius:10px}
+.stepper button{width:32px;height:34px;background:none;border:0;font-size:18px;color:var(--gold)}
+.stepper span{min-width:24px;text-align:center;font-variant-numeric:tabular-nums}
+.money{white-space:nowrap;font-variant-numeric:tabular-nums}
+.total{display:flex;justify-content:space-between;align-items:baseline;padding-top:12px;font-weight:500}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow{font-size:12px;color:var(--faint);text-align:center;padding-bottom:2px}
+.cell{min-height:70px;border-radius:10px;background:var(--card);border:1px solid var(--line);padding:4px 3px;text-align:left;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.cell .n{font-size:12px;color:var(--mute);padding-left:2px}
+.cell.out{opacity:.35}
+.cell.out.today{opacity:1}
+.cc svg{vertical-align:-1px;margin-right:2px}
+.actbar{display:flex;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:#000}
+.cell.sun{background:#070605}
+.cell.today{border-color:var(--gold)}
+.cell.today .n{color:var(--gold);font-weight:600}
+.cell.sel{box-shadow:inset 0 0 0 2px var(--gold)}
+.cc{display:block;font-size:10.5px;line-height:1.35;border-radius:4px;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc.job{background:var(--gold);color:#0c0a08;font-weight:500}
+.cc.pen{border:1px dashed var(--gold);color:var(--gold)}
+.cc.step{background:#2b261f;color:var(--ink)}
+.cc.ord{color:var(--mute)}
+.cc.more{color:var(--faint)}
+.key{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--mute);margin:10px 0 0}
+.key span{display:inline-flex;align-items:center;gap:5px}
+.key i{display:inline-block;width:14px;height:10px;border-radius:3px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.62);z-index:40}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:90%;overflow-y:auto;background:#0f0d0a;border-top:1px solid var(--line2);border-radius:22px 22px 0 0;padding:6px 16px calc(22px + env(safe-area-inset-bottom,0px));z-index:41}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--line2);margin:6px auto 12px}
+.sheetx{position:absolute;top:8px;right:8px;width:40px;height:40px}
+.sheet h3{padding-right:40px}
+.sheet h3{font:600 22px 'Playfair Display',serif;margin:0 0 4px}
+#toastbox{position:absolute;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:60;pointer-events:none}
+.toast{background:var(--ink);color:#0c0a08;border-radius:12px;padding:12px 14px;font-size:15px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.found{list-style:none;padding:0;margin:0}
+.found li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);opacity:0;animation:rise .45s forwards}
+.found li:last-child{border-bottom:0}
+.found .ok{width:28px;height:28px;border-radius:50%;background:rgba(156,196,154,.16);color:var(--sage);display:grid;place-items:center;flex:none}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.found li{animation:none;opacity:1}.sw::after{transition:none}}
+.mod{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.mod:last-child{border-bottom:0}
+.mod .ic{width:36px;height:36px;border-radius:10px;background:var(--card2);border:1px solid var(--line);display:grid;place-items:center;color:var(--gold);flex:none}
+.mod.off .ic{color:var(--faint)}
+.mod.off .t1{color:var(--mute)}
+.count{font-size:14px;color:var(--mute)}
+.intro{padding:22px 4px 8px}
+.intro .mark{width:44px;height:96px}
+.intro h1{font-size:34px;margin-top:16px}
+.diff{list-style:none;padding:0;margin:14px 0 18px}
+.diff li{display:flex;gap:10px;padding:8px 0;color:var(--mute);font-size:15px}
+.diff li svg{flex:none;margin-top:3px;color:var(--gold)}
+pre{background:var(--paper);border:1px solid var(--line2);border-radius:12px;padding:12px;font-size:13px;overflow-x:auto;color:var(--gold2);white-space:pre-wrap;overflow-wrap:anywhere}
+.guide h1{font-size:40px;line-height:1.05;margin:12px 0 10px}
+.guide p{color:var(--mute);font-size:17px;max-width:540px}
+.steps{list-style:none;padding:0;margin:18px 0;display:grid;gap:4px;max-width:520px}
+.steps button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:transparent;border:1px solid var(--line);border-radius:12px;padding:8px 12px;font-size:15px;color:var(--mute)}
+.steps button:hover{border-color:var(--line2);color:var(--ink)}
+.steps button.on{border-color:var(--gold);color:var(--ink);background:#14110c}
+.steps .no{width:26px;height:26px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font-size:13px;flex:none;color:var(--gold)}
+.steps button.on .no{background:var(--gold);color:#0c0a08;border-color:var(--gold)}
+.stat{display:flex;gap:28px;margin:18px 0 0;flex-wrap:wrap}
+.stat div{font-size:14px;color:var(--mute)}
+.stat b{display:block;font:600 34px 'Playfair Display',serif;color:var(--gold)}
+.empty{color:var(--faint);font-size:14px;padding:6px 0}
+.note{font-size:13px;color:var(--faint);margin-top:10px}
+.daypanel{margin-top:12px}
+.ctime{display:flex;align-items:center;justify-content:space-between;font:600 16px 'Playfair Display',serif;color:var(--gold);padding:14px 0 4px;border-bottom:1px solid var(--line)}
+</style>
+<div class="stage">
+  <aside class="guide" id="guide">
+    <svg class="mark" width="34" height="74" viewBox="316 10 414 888" aria-hidden="true"><path d="M545 20C558 120 602 208 608 292 612 385 558 462 505 542 455 618 418 692 402 778 355 700 326 628 344 552 364 466 480 368 508 284 531 205 542 112 545 20Z" fill="#BFA987"/><path d="M688 462C720 560 698 668 625 762 590 810 570 848 563 888 546 810 558 722 602 652 652 578 681 518 688 462Z" fill="#FFFBF5"/></svg>
+    <h1>Your Command, rebuilt around your day</h1>
+    <p>Your website comes first. You choose the tools. Every job flows from enquiry to delivery in one place, and typing suggests from your own menu.</p>
+    <div class="stat"><div><b>5</b>places to go, not 24</div><div><b id="gcount">16</b>tools on, the rest off</div><div><b>1</b>running order a day, written for you</div></div>
+    <ol class="steps" id="gsteps"></ol>
+    <p style="font-size:14px">Prototype for The Creatiste Catering. Menu, prices and services come from your website; clients and past jobs are samples. Nothing here reaches your real Command.</p>
+  </aside>
+  <div class="device" id="device"><div id="app"></div><div id="toastbox"></div></div>
+</div>
+<script>
+{
+/* ---------- dates, money, text ---------- */
+const TODAY = '2026-11-30';
+const DAYN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const dt = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const iso = (t) => t.toISOString().slice(0, 10);
+const addD = (s, n) => { const t = dt(s); t.setUTCDate(t.getUTCDate() + n); return iso(t); };
+const dow = (s) => dt(s).getUTCDay();
+const fmt = (s) => { if (!s) return 'No date yet'; const t = dt(s); return DAYN[t.getUTCDay()] + ' ' + t.getUTCDate() + ' ' + MON[t.getUTCMonth()]; };
+const fmtTime = (h) => { if (!h) return ''; let [a, b] = h.split(':').map(Number); const pm = a >= 12; a = a % 12 || 12; return a + (b ? ':' + String(b).padStart(2, '0') : '') + (pm ? 'pm' : 'am'); };
+const money = (n) => { const v = Math.round(n * 100) / 100; return (v < 0 ? '−£' : '£') + Math.abs(v).toLocaleString('en-GB', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => 'x' + Math.random().toString(36).slice(2, 9);
+const first = (name) => (name || '').split(' ')[0];
+const workday = (s) => (dow(s) === 0 ? addD(s, -1) : s); // Sundays off: a step lands on the Saturday before
+
+/* ---------- her business, from her website ---------- */
+const SERVICES = [
+  { id: 'batch', name: 'Batchfully Made', cat: 'Meal prep, delivered', day: 'Deliver', shop: -1, prep: 0, pl: 'Cook', time: '14:00' },
+  { id: 'sorted', name: 'Sorted & Served', cat: 'Your ingredients, our hands', day: 'Deliver', shop: null, prep: 0, pl: 'Cook', time: '14:00' },
+  { id: 'home', name: 'The Home Edit', cat: 'In your home', day: 'Cook at the client’s home', shop: -1, prep: null, time: '10:00' },
+  { id: 'corp', name: 'Corporate Curations', cat: 'Private catering', day: 'Serve', shop: -2, prep: -1, time: '12:30' },
+  { id: 'priv', name: 'Private & Personal', cat: 'Private catering', day: 'Serve', shop: -2, prep: -1, time: '18:00' },
+  { id: 'bar', name: 'The Loaded Bar', cat: 'Private catering', day: 'Serve', shop: -2, prep: -1, time: '18:00' },
+  { id: 'table', name: 'The Creatiste Table', cat: 'Private chef dinner', day: 'Dinner', shop: -2, prep: -1, time: '19:00' },
+  { id: 'cd', name: 'Clean Dream', cat: 'Weekday lunches', day: 'Deliver', shop: 0, prep: null, time: '13:00' },
+];
+const svc = (id) => SERVICES.find((s) => s.id === id) || { id: '', name: 'Service', day: 'Service day', shop: -1, prep: -1, time: '' };
+const stepName = (j, x) => (x.k === 'shop' ? 'Shop' : svc(j.service).pl || 'Prep');
+
+// Batchfully Made price list, exactly as on thecreatistecatering.com (32oz / 58oz)
+const SITE_LIST = [
+  ['Proteins', [['Garlic & herb prawns', 13, 22], ['Salmon bites', 10.5, 17.5], ['Salmon', 10, 16.5], ['Blackened Cajun basa', 9, 15], ['Tuna fishcakes', 9, 15], ['Chicken thigh', 9, 15], ['Chicken wings', 8.5, 14], ['Chicken drumsticks', 8.5, 14], ['Turkey meatballs', 9, 15], ['Beef mince', 9.5, 15.5], ['Lamb koftas', 10, 16.5]]],
+  ['Pastas', [['Prawn pasta', 10, 15], ['Creamy Alfredo pasta', 8, 13], ['Chicken pasta', 8, 13], ['Sausage pasta', 8, 13], ['Tuna pasta salad', 8, 13]]],
+  ['Sides', [['Creamy red potato mash', 6.5, 10], ['Sweet potato & halloumi hash', 7, 10.5], ['Roast cubed sweet potato', 6, 7.5], ['Whole roasted sweet potato', 5.5, 7.5], ['Baked plantain', 6, 9], ['Fragrant coconut white rice', 6, 9], ['Rice & peas', 6.5, 9.5], ['Tomato & red pepper bulgur', 6, 9], ['Seasoned rice', 5.5, 8.5], ['Boiled eggs', 5.5, 8.5]]],
+  ['Vegetables', [['Asparagus & tenderstem broccoli', 6.5, 10], ['Honey glazed carrots', 5.5, 8.5], ['Mixed salad with avocado', 5.5, 8.5], ['Sweetcorn cobettes', 5, 7.5], ['Steamed mixed veg', 5, 7.5], ['Beetroot', 5, 7.5]]],
+];
+const SITE_SINGLE = [['Mac & cheese 17oz foil pack', 6], ['Mac & cheese 23oz foil pack', 8.5], ['Sweet chilli BBQ sauce', 2], ['Garlic white sauce', 2], ['Hot honey dressing', 0.5], ['Balsamic & honey dressing', 0.5],
+  ['The Full Table · one week', 690], ['The Daily Dinner · one week', 287.5], ['The Half Week · one week', 276], ['The Prep Day', 184], ['Clean Dream bowl', 8]];
+const MENU = [];
+SITE_LIST.forEach(([, items]) => items.forEach(([n, a, b]) => { MENU.push({ n: n + ' 32oz', p: a, src: 'Your site', base: n }); MENU.push({ n: n + ' 58oz', p: b, src: 'Your site', base: n }); }));
+SITE_SINGLE.forEach(([n, p]) => MENU.push({ n, p, src: 'Your site', base: n.replace(/ \d+oz.*$/, '') }));
+const DISH_COUNT = SITE_LIST.reduce((a, [, i]) => a + i.length, 0) + 5;
+// Lines she has used before (sample history)
+const USED = [
+  { n: 'The Loaded Bar · per guest', p: 28, src: 'Used before' }, { n: 'The Creatiste Table · per guest', p: 75, src: 'Used before' },
+  { n: 'Corporate lunch · per head', p: 26, src: 'Used before' }, { n: 'Staffing · per hour', p: 18, src: 'Used before' },
+  { n: 'Delivery · per mile', p: 0.65, src: 'Used before' }, { n: 'Date-hold deposit already paid', p: -15, src: 'Used before' },
+];
+// Her own dishes, learned from invoices she has sent, named the way she writes them
+[['Skinless jerk thigh', 9, 15], ['Teriyaki drums', 8.5, 14], ['Ginger soy beef', 9.5, 15.5]].forEach(([n, a, b]) => USED.push({ n: n + ' 32oz', p: a, src: 'Your dish' }, { n: n + ' 58oz', p: b, src: 'Your dish' }));
+const PER_GUEST = { bar: 'The Loaded Bar · per guest', table: 'The Creatiste Table · per guest', corp: 'Corporate lunch · per head' };
+
+// What a dish needs from the shops, and what has to happen in the kitchen (learned from past jobs; sample)
+const ING = {
+  'Chicken thigh': [['Chicken thighs, boneless 3kg', 'Costco'], ['Smoked paprika', 'Tesco'], ['Garlic', 'Tesco']],
+  'Seasoned rice': [['Basmati rice 5kg', 'Costco'], ['Chicken stock cubes', 'Tesco']],
+  'Salmon': [['Salmon fillets 1kg', 'Costco'], ['Lemons', 'Tesco'], ['Dill', 'Tesco']],
+  'Honey glazed carrots': [['Carrots 2kg', 'Tesco'], ['Honey', 'Tesco'], ['Butter', 'Tesco']],
+  'Sweet potato & halloumi hash': [['Sweet potatoes 2kg', 'Tesco'], ['Halloumi x3', 'Tesco'], ['Red onions', 'Tesco']],
+  'Garlic white sauce': [['Greek yoghurt 1kg', 'Tesco'], ['Mayonnaise', 'Tesco'], ['Garlic', 'Tesco']],
+  'Corporate lunch': [['Chicken thighs, boneless 3kg', 'Costco'], ['Mixed leaves 1kg', 'Costco'], ['Feta 1kg', 'Costco'], ['Flatbreads x30', 'Tesco']],
+  'The Creatiste Table': [['Lamb rack x3', 'Butcher'], ['Microherbs', 'Tesco'], ['Double cream', 'Tesco']],
+  'The Loaded Bar': [['Basmati rice 5kg', 'Costco'], ['Chicken thighs, boneless 3kg', 'Costco'], ['Plantain x12', 'Tesco'], ['Black containers 58oz x50', 'Costco']],
+};
+const PREPS = {
+  'Chicken thigh': ['Marinate chicken thighs (night before)', 'Roast chicken thighs'], 'Seasoned rice': ['Cook seasoned rice'],
+  'Salmon': ['Bake salmon (morning of)'], 'Honey glazed carrots': ['Glaze carrots'], 'Sweet potato & halloumi hash': ['Make sweet potato & halloumi hash'],
+  'Garlic white sauce': ['Make garlic white sauce'], 'Corporate lunch': ['Marinate chicken', 'Make dressings', 'Load the van by 11am'],
+  'The Creatiste Table': ['Write the menu cards', 'Make the jus', 'Plate test'], 'The Loaded Bar': ['Cook rice in batches', 'Fry plantain', 'Set up the bar stations'],
+};
+const PREP_ALWAYS = ['Portion & label containers', 'Pack cool bags', 'Clean down'];
+const BOUGHT = [['Olive oil 3L', 'Costco'], ['Foil trays 23oz x50', 'Costco'], ['Black containers 58oz x50', 'Costco'], ['Scotch bonnets', 'Tesco'], ['Plantain x6', 'Tesco'], ['Coriander', 'Tesco'], ['Limes', 'Tesco'], ['Labels', 'Anywhere'], ['Onions 5kg', 'Costco'], ['Tinned tomatoes x12', 'Costco']];
+const SHOP_PLACE = { Costco: 'Costco Wembley', Tesco: 'Tesco Extra Park Royal', Butcher: 'Halal butcher, Acton' };
+
+/* ---------- tools (modules) ---------- */
+const MODS = [
+  { k: 'today', g: 'Always on', n: 'Today', d: 'Your day at a glance, with a jot pad', i: 'sun', core: 1 },
+  { k: 'enquiries', g: 'Always on', n: 'Enquiries', d: 'Every enquiry from your website, in one clear inbox', i: 'inbox', core: 1 },
+  { k: 'diary', g: 'Always on', n: 'Diary', d: 'Every job, shop day and prep day on one calendar', i: 'cal', core: 1 },
+  { k: 'clients', g: 'Always on', n: 'Clients', d: 'Each client with their dates, jobs and invoices', i: 'users', core: 1 },
+  { k: 'requests', g: 'Get booked', n: 'Date requests', d: 'Regular clients ask to hold dates on your website', i: 'flag' },
+  { k: 'orders', g: 'Get booked', n: 'Order pages', d: 'Pre-orders like Clean Dream and the Christmas trays', i: 'bag' },
+  { k: 'quotes', g: 'Get booked', n: 'Quotes', d: 'A quote the client approves on their phone', i: 'doc' },
+  { k: 'reviews', g: 'Get booked', n: 'Reviews', d: 'Approve client reviews before they show on your site', i: 'star' },
+  { k: 'tastings', g: 'Get booked', n: 'Tastings', d: 'Book and track menu tastings', i: 'fork' },
+  { k: 'invoices', g: 'Get paid', n: 'Invoices', d: 'Built from your menu, sent, and marked paid', i: 'coins' },
+  { k: 'deposits', g: 'Get paid', n: 'Deposits', d: 'Hold a date with a deposit, taken off the invoice', i: 'lock' },
+  { k: 'receipts', g: 'Get paid', n: 'Receipts', d: 'A designed receipt once the money lands', i: 'doc' },
+  { k: 'expenses', g: 'Get paid', n: 'Expenses', d: 'Grocery receipts and costs against each job', i: 'coins' },
+  { k: 'days', g: 'Get ready', n: 'Shop & prep days', d: 'Every job gets its shop, prep and delivery days', i: 'cal' },
+  { k: 'shopping', g: 'Get ready', n: 'Shopping lists', d: 'Type as you go, with suggestions from the menu', i: 'cart' },
+  { k: 'route', g: 'Get ready', n: 'Shop route', d: 'Your shops in order, opened in Google Maps', i: 'map' },
+  { k: 'prep', g: 'Get ready', n: 'Prep lists', d: 'What to do for each job, ticked as you go', i: 'knife' },
+  { k: 'packing', g: 'Get ready', n: 'Packing lists', d: 'Kit to load for events', i: 'box' },
+  { k: 'recipes', g: 'Get ready', n: 'Recipes', d: 'Recipe sheets that feed your shopping suggestions', i: 'book' },
+  { k: 'allergens', g: 'Get ready', n: 'Allergen sheet', d: 'The 14 allergens for any menu, ready to print', i: 'grid' },
+  { k: 'stock', g: 'Get ready', n: 'Stock', d: 'What you have in, with use-by dates', i: 'box' },
+  { k: 'suppliers', g: 'Get ready', n: 'Supplier prices', d: 'Your price book, cheapest first', i: 'tag' },
+  { k: 'phone', g: 'Run the business', n: 'Phone calendar', d: 'Jobs and shop days on your iPhone calendar', i: 'phone' },
+  { k: 'notify', g: 'Run the business', n: 'Notifications', d: 'A ping for enquiries, orders and reminders', i: 'bell' },
+  { k: 'mise', g: 'Run the business', n: 'Mise, the assistant', d: 'Tell it in plain words: “Jade paid £86.50”', i: 'spark' },
+  { k: 'team', g: 'Run the business', n: 'Team', d: 'Staff logins and rotas', i: 'users' },
+  { k: 'designs', g: 'Run the business', n: 'Design studio', d: 'Menus, labels and flyers', i: 'pen' },
+  { k: 'ideas', g: 'Run the business', n: 'Ideas board', d: 'Dishes and plans for later', i: 'bulb' },
+  { k: 'insights', g: 'Run the business', n: 'Insights', d: 'Takings by month and by service', i: 'chart' },
+];
+const MINE = ['requests', 'orders', 'reviews', 'invoices', 'deposits', 'receipts', 'days', 'shopping', 'route', 'prep', 'phone', 'notify'];
+const PRESETS = [
+  ['The Creatiste Catering', MINE],
+  ['Private chef', ['invoices', 'deposits', 'days', 'shopping', 'prep', 'requests', 'recipes', 'allergens', 'phone']],
+  ['Caterer', ['invoices', 'deposits', 'quotes', 'days', 'shopping', 'route', 'prep', 'packing', 'allergens', 'team', 'reviews', 'phone']],
+  ['Meal prep', ['invoices', 'orders', 'requests', 'days', 'shopping', 'route', 'prep', 'stock', 'suppliers', 'phone']],
+  ['Bakery & cakes', ['invoices', 'orders', 'deposits', 'days', 'shopping', 'prep', 'allergens', 'designs']],
+  ['Pop-ups & street food', ['orders', 'invoices', 'shopping', 'prep', 'packing', 'reviews', 'designs']],
+];
+const SITE = [
+  { k: 'form', n: 'Enquiry form', d: 'Four enquiry types: Personal Chef, Private Catering, The Creatiste Table, Pop-ups', to: 'Lands in Enquiries' },
+  { k: 'menu', n: 'Menus & price list', d: 'Batchfully Made, ' + DISH_COUNT + ' dishes · The Home Edit, 4 packages · Clean Dream bowl', to: 'Suggested as you type invoices' },
+  { k: 'services', n: 'Services', d: '8 services, from Batchfully Made to The Creatiste Table', to: 'Sets each job’s shop and prep days' },
+  { k: 'reserve', n: 'Reserve your date', d: 'Regular clients ask to hold dates', to: 'Lands on the client for you to accept' },
+  { k: 'ordering', n: 'Order pages', d: 'Clean Dream weekday lunches · Christmas trays', to: 'Orders land in your Diary' },
+  { k: 'reviews', n: 'Reviews', d: 'Kind words from clients', to: 'You approve before they show' },
+];
+
+/* ---------- sample state: Monday 30 November 2026 ---------- */
+function seed() {
+  const L = (n, q, p) => ({ id: uid(), n, q, p });
+  const I = (n, s, done) => ({ id: uid(), n, s, done: !!done });
+  const P = (n, done) => ({ id: uid(), n, done: !!done });
+  return {
+    view: { name: 'intro' }, back: [], setupDone: false,
+    on: Object.fromEntries(MODS.map((m) => [m.k, !!m.core || MINE.includes(m.k)])),
+    linked: Object.fromEntries(SITE.map((s) => [s.k, true])),
+    month: '2026-12', selDay: TODAY,
+    clients: [
+      { id: 'jade', name: 'Jade Owusu', regular: true, phone: '07700 900214', email: 'jade.owusu@example.com', note: 'Weekly Batchfully Made. No pork. Leave with the concierge if she’s out.' },
+      { id: 'priya', name: 'Priya Shah', regular: true, phone: '07700 900381', email: 'priya.shah@example.com', note: 'Batchfully Made every other week. Vegetarian on Mondays.' },
+      { id: 'amara', name: 'Amara Okafor', phone: '07700 900527', email: 'amara.okafor@example.com', note: '' },
+      { id: 'daniel', name: 'Daniel Reece', phone: '07700 900649', email: 'daniel.reece@example.com', note: '' },
+      { id: 'tolu', name: 'Tolu Martins', phone: '07700 900775', email: 'tolu.martins@example.com', note: 'Tenth anniversary dinner.' },
+      { id: 'hannah', name: 'Hannah Cole', company: 'Northwind Studio', phone: '020 7946 0418', email: 'hannah@northwind.example', note: 'Office lunches, invoice the studio.' },
+      { id: 'sophie', name: 'Sophie Grant', phone: '07700 900932', email: 'sophie.grant@example.com', note: 'Runs a supper club in Brixton.' },
+      { id: 'marcia', name: 'Marcia Bennett', regular: true, phone: '07700 900463', email: 'marcia.bennett@example.com', note: 'Weekly Batchfully Made. Small portions, extra plantain.' },
+      { id: 'kofi', name: 'Kofi Mensah', regular: true, phone: '07700 900586', email: 'kofi.mensah@example.com', note: 'Weekly Batchfully Made, small sizes.' },
+    ],
+    enquiries: [
+      { id: 'e1', client: 'amara', lane: 'Private Catering', service: 'bar', date: '2026-12-19', guests: 60, area: 'SE15', budget: '£1,500 to £2,000', when: '2 hours ago', status: 'new',
+        msg: 'Hi Ellice! It’s my mum’s 60th and we’d love The Loaded Bar for about 60 people, mostly family. Some vegetarians and one nut allergy. Evening, from around 6pm.',
+        answers: [['Event', 'Private & Personal · 60th birthday'], ['How it’s served', 'The Loaded Bar'], ['Dietary', 'Vegetarian options · one nut allergy']] },
+      { id: 'e2', client: 'daniel', lane: 'Personal Chef Services', service: 'home', date: '2027-01-11', guests: 2, area: 'W4', budget: '£276 a week', when: 'Yesterday, 7:42pm', status: 'new',
+        msg: 'Looking for lunches and dinners three days a week from January. We both train, so high protein please.',
+        answers: [['Package', 'The Half Week'], ['People', '2'], ['How often', 'Every week']] },
+      { id: 'e3', client: 'sophie', lane: 'Pop-ups & Events', service: '', date: '', guests: 0, area: 'SW9', budget: '', when: 'Thu 26 Nov', status: 'replied',
+        msg: 'Keep me posted on the next pop-up! I’d also love to talk about a collaboration for my supper club.', answers: [['Interested in', 'Keep me posted · collaboration']] },
+    ],
+    requests: [{ id: 'r1', client: 'priya', service: 'batch', asked: 'Sat 28 Nov', dates: [{ d: '2026-12-08', st: 'asked' }, { d: '2026-12-15', st: 'asked' }] }],
+    holds: [],
+    invoices: [
+      { id: 'i44', no: '44251126', client: 'marcia', service: 'batch', day: '2026-11-30', time: '11:00', status: 'paid', job: 'j5',
+        lines: [L('Baked plantain 32oz', 1, 6), L('Creamy red potato mash 32oz', 1, 6.5), L('Mac & cheese 17oz foil pack', 1, 6), L('Skinless jerk thigh 32oz', 1, 9), L('Skinless jerk thigh 58oz', 1, 15)] },
+      { id: 'i45', no: '45251126', client: 'kofi', service: 'batch', day: '2026-11-30', time: '12:00', status: 'paid', job: 'j6',
+        lines: [L('Garlic & herb prawns 32oz', 1, 13), L('Teriyaki drums 32oz', 1, 8.5), L('Chicken pasta 32oz', 1, 8), L('Ginger soy beef 32oz', 1, 9.5), L('Prawn pasta 32oz', 1, 10), L('Roast cubed sweet potato 32oz', 1, 6), L('Fragrant coconut white rice 32oz', 1, 6)] },
+      { id: 'i47', no: '47271126', client: 'jade', service: 'batch', day: '2026-12-01', time: '14:00', status: 'paid', job: 'j1',
+        lines: [L('Chicken thigh 58oz', 2, 15), L('Seasoned rice 58oz', 2, 8.5), L('Salmon 32oz', 2, 10), L('Honey glazed carrots 58oz', 1, 8.5), L('Sweet potato & halloumi hash 32oz', 1, 7), L('Garlic white sauce', 2, 2)] },
+      { id: 'i46', no: '46261126', client: 'hannah', service: 'corp', day: '2026-12-11', time: '12:30', status: 'sent', job: 'j3',
+        lines: [L('Corporate lunch · per head', 25, 26), L('Staffing · per hour', 4, 18), L('Delivery · per mile', 20, 0.65)] },
+      { id: 'i48', no: '48281126', client: 'tolu', service: 'table', day: '2026-12-12', time: '19:00', status: 'sent', job: 'j4',
+        lines: [L('The Creatiste Table · per guest', 10, 75)] },
+    ],
+    jobs: [
+      { id: 'j5', client: 'marcia', service: 'batch', day: '2026-11-30', time: '11:00', status: 'paid', inv: 'i44', days: [{ id: uid(), k: 'shop', d: '2026-11-28', done: true }, { id: uid(), k: 'prep', d: '2026-11-30' }], shop: [], prep: [], notes: '' },
+      { id: 'j6', client: 'kofi', service: 'batch', day: '2026-11-30', time: '12:00', status: 'paid', inv: 'i45', days: [{ id: uid(), k: 'shop', d: '2026-11-28', done: true }, { id: uid(), k: 'prep', d: '2026-11-30' }], shop: [], prep: [], notes: 'Ring the bell twice.' },
+      { id: 'j1', client: 'jade', service: 'batch', day: '2026-12-01', time: '14:00', status: 'paid', inv: 'i47', days: [{ id: uid(), k: 'shop', d: '2026-11-30' }, { id: uid(), k: 'prep', d: '2026-12-01' }],
+        shop: [I('Chicken thighs, boneless 3kg', 'Costco'), I('Salmon fillets 1kg', 'Costco'), I('Basmati rice 5kg', 'Costco', true), I('Carrots 2kg', 'Tesco'), I('Sweet potatoes 2kg', 'Tesco'), I('Halloumi x3', 'Tesco'), I('Greek yoghurt 1kg', 'Tesco')],
+        prep: [P('Marinate chicken thighs (night before)'), P('Cook seasoned rice'), P('Glaze carrots'), P('Bake salmon (morning of)'), P('Make garlic white sauce'), P('Portion & label 8 containers and 2 sauce pots')],
+        notes: 'No pork. Leave with the concierge if she’s out.' },
+      { id: 'j3', client: 'hannah', service: 'corp', day: '2026-12-11', time: '12:30', status: 'sent', inv: 'i46', days: [{ id: uid(), k: 'shop', d: '2026-12-09' }, { id: uid(), k: 'prep', d: '2026-12-10' }], shop: [], prep: [], notes: '25 people, three vegans.' },
+      { id: 'j4', client: 'tolu', service: 'table', day: '2026-12-12', time: '19:00', status: 'sent', inv: 'i48', days: [{ id: uid(), k: 'shop', d: '2026-12-10' }, { id: uid(), k: 'prep', d: '2026-12-11' }], shop: [], prep: [], notes: '' },
+    ],
+    orders: [['2026-11-30', 6, '4 at 1pm W5 · 2 at 2:30pm SW15'], ['2026-12-01', 4, '3 at 1pm W5 · 1 at 2:30pm SW15'], ['2026-12-02', 5, ''], ['2026-12-03', 3, ''], ['2026-12-04', 7, ''], ['2026-12-07', 4, ''], ['2026-12-08', 6, ''], ['2026-12-09', 5, ''], ['2026-12-10', 2, ''], ['2026-12-11', 6, ''], ['2026-12-14', 5, ''], ['2026-12-15', 4, ''], ['2026-12-16', 6, ''], ['2026-12-17', 3, ''], ['2026-12-18', 7, '']].map(([d, n, note]) => ({ d, n, note, t: 'Clean Dream', u: 'bowls' })).concat([{ d: '2026-12-24', n: 7, note: 'Collection W5 and SW15, times to be set', t: 'Christmas trays', u: 'sets' }]),
+    jots: [{ id: uid(), t: 'Ask Jade about two extra salmon next week' }, { id: uid(), t: 'Foil lids running low' }],
+    nextNo: 49, preset: 0, draft: null, sheet: null, scrollTo: null, refocus: null, filter: '',
+  };
+}
+let S;
+try { S = JSON.parse(localStorage.getItem('cc-proto-3') || 'null'); } catch (e) { S = null; }
+if (!S || !S.on || !S.jobs) S = seed();
+S.sheet = null;
+const save = () => { try { const c = { ...S, sheet: null, scrollTo: null, refocus: null }; localStorage.setItem('cc-proto-3', JSON.stringify(c)); } catch (e) { /* private window: fine */ } };
+
+/* ---------- lookups ---------- */
+const client = (id) => S.clients.find((c) => c.id === id) || { id: '', name: 'New client', phone: '', email: '' };
+const job = (id) => S.jobs.find((j) => j.id === id);
+const inv = (id) => S.invoices.find((i) => i.id === id);
+const total = (lines) => (lines || []).reduce((a, l) => a + l.q * l.p, 0);
+const on = (k) => !!S.on[k];
+const dishes = (j) => { const i = j && j.inv ? inv(j.inv) : null; const set = []; (i ? i.lines : []).forEach((l) => { const b = l.n.replace(/ (32|58)oz$/, '').replace(/ · per (guest|head)$/, ''); if (!set.includes(b)) set.push(b); }); return set; };
+const jobLabel = (j) => first(client(j.client).name) + ' · ' + svc(j.service).name;
+const statusOf = (j) => ({ paid: ['Paid', 'paid'], sent: ['Awaiting payment', 'wait'], booked: ['Booked', 'paid'], draft: ['Draft invoice', ''] }[j.status] || ['Booked', 'paid']);
+/* ---------- icons ---------- */
+const ICONS = {
+  sun: 'M12 3V1.5M12 22.5V21M5.6 5.6 4.5 4.5M19.5 19.5l-1.1-1.1M3 12H1.5M22.5 12H21M5.6 18.4l-1.1 1.1M19.5 4.5l-1.1 1.1M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z',
+  inbox: 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6Z',
+  cal: 'M8 2v4M16 2v4M3 9h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z',
+  users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
+  more: 'M4 12a1 1 0 1 0 2 0 1 1 0 0 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 0 0-2 0M18 12a1 1 0 1 0 2 0 1 1 0 0 0-2 0',
+  plus: 'M12 5v14M5 12h14', check: 'M20 6 9 17l-5-5', chev: 'M9 18l6-6-6-6', back: 'M15 18l-6-6 6-6', x: 'M18 6 6 18M6 6l12 12',
+  cart: 'M3 3h2l2.4 12.4a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 2-1.6L21 7H6M9 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2ZM18 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
+  knife: 'M9 4h6M9 4a1 1 0 0 0-1 1v1h8V5a1 1 0 0 0-1-1M8 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 14l2 2 4-4',
+  truck: 'M1 4h14v12H1zM15 9h4l3 3v4h-7M5.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM18.5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z',
+  msg: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z', map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2ZM9 4v14M15 6v14',
+  clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM12 6v6l4 2', search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16ZM21 21l-4.3-4.3',
+  spark: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z', globe: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20',
+  coins: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20ZM15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.6 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2',
+  star: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1L12 2Z', flag: 'M4 22V4M4 4h13l-2 4 2 4H4', bag: 'M6 7h12l1 14H5L6 7ZM9 7a3 3 0 0 1 6 0',
+  doc: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6ZM14 2v6h6M8 13h8M8 17h6', fork: 'M7 2v8a2 2 0 0 0 4 0V2M9 10v12M17 2c-1.7 0-3 2.2-3 5s1.3 4 3 4v11',
+  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4', box: 'M21 8 12 3 3 8v8l9 5 9-5V8ZM3 8l9 5 9-5M12 13v8', book: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14ZM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5',
+  grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', tag: 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8ZM7 7h.01',
+  phone: 'M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1ZM11 18h2', bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
+  pen: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z', bulb: 'M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2Z', chart: 'M3 3v18h18M7 15l4-4 3 3 6-7',
+  out: 'M14 3h7v7M21 3l-9 9M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5',
+};
+const ic = (n, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[n] || ''}"/></svg>`;
+const FLAME = (w = 15, h = 32) => `<svg width="${w}" height="${h}" viewBox="316 10 414 888" aria-hidden="true"><path d="M545 20C558 120 602 208 608 292 612 385 558 462 505 542 455 618 418 692 402 778 355 700 326 628 344 552 364 466 480 368 508 284 531 205 542 112 545 20Z" fill="#BFA987"/><path d="M688 462C720 560 698 668 625 762 590 810 570 848 563 888 546 810 558 722 602 652 652 578 681 518 688 462Z" fill="#FFFBF5"/></svg>`;
+const sw = (isOn, a, id, label, lock) => `<button class="sw ${isOn ? 'on' : ''} ${lock ? 'lock' : ''}" role="switch" aria-checked="${isOn}" aria-label="${esc(label)}" data-a="${a}" data-id="${id}"></button>`;
+const tickBtn = (isOn, a, id, x) => `<button class="tick ${isOn ? 'on' : ''}" aria-label="${isOn ? 'Done' : 'Not done'}" data-a="${a}" data-id="${id}" data-x="${x || ''}">${isOn ? ic('check', 16) : ''}</button>`;
+
+/* ---------- what's on a day ---------- */
+function entriesOn(d) {
+  const out = [];
+  S.jobs.forEach((j) => {
+    const nm = first(client(j.client).name);
+    if (j.day === d) out.push({ c: j.status === 'sent' || j.status === 'draft' ? 'pen' : 'job', icon: 'truck', label: nm + ' · ' + svc(j.service).day, sub: svc(j.service).name + (j.time ? ' · ' + fmtTime(j.time) : '') + ' · ' + statusOf(j)[0], go: ['job', j.id], o: 0 });
+    if (on('days')) (j.days || []).forEach((x) => { if (x.d === d) out.push({ c: 'step', icon: x.k === 'shop' ? 'cart' : 'knife', label: stepName(j, x) + ' · ' + nm, sub: 'For ' + svc(j.service).name + ' on ' + fmt(j.day), go: ['job', j.id, x.k], o: x.k === 'shop' ? 1 : 2, step: x, job: j.id }); });
+  });
+  S.holds.forEach((h) => { if (h.d === d) out.push({ c: 'pen', icon: 'flag', label: first(client(h.client).name) + ' · held', sub: svc(h.service).name + ' · date held' + (h.deposit ? ', £15 deposit owed' : ''), go: ['client', h.client], o: 0 }); });
+  if (on('orders')) S.orders.forEach((o) => { if (o.d === d) out.push({ c: 'ord', icon: 'bag', label: o.t + ' · ' + o.n, sub: o.n + ' ' + o.u + (o.note ? ' · ' + o.note : ''), go: ['orders'], o: 3 }); });
+  return out.sort((a, b) => a.o - b.o);
+}
+const entryRow = (e, withTick) => `<div class="item">${withTick && e.step ? tickBtn(e.step.done, 'stepdone', e.job, e.step.id) : `<span class="tick" style="border-color:var(--line2);color:var(--gold)">${ic(e.icon, 15)}</span>`}<button class="txt" data-a="open" data-id="${e.go.join('|')}"><div class="t1 ${e.step && e.step.done ? '' : ''}" style="${e.step && e.step.done ? 'color:var(--faint);text-decoration:line-through' : ''}">${esc(e.label)}</div><div class="t3">${esc(e.sub)}</div></button><span style="color:var(--faint)">${ic('chev', 18)}</span></div>`;
+
+/* ---------- screens ---------- */
+function vIntro() {
+  return `<div class="intro">${FLAME(40, 86)}
+  <h1>Your Command, rebuilt around your day</h1>
+  <p class="lede">Link your website, choose your tools, and every job runs from enquiry to delivery in one place.</p>
+  <ul class="diff">
+    <li>${ic('globe', 18)}<span>Your site’s enquiry form, menus, services and order pages feed the Command.</span></li>
+    <li>${ic('grid', 18)}<span>You switch on only the tools you use. The rest are off, not tucked under a menu.</span></li>
+    <li>${ic('doc', 18)}<span>One job page holds the invoice, the days, the shopping list, the route and the prep list.</span></li>
+    <li>${ic('knife', 18)}<span>On a cook day, your running order and each client’s pack list are written from their invoices.</span></li>
+    <li>${ic('spark', 18)}<span>Start typing and it suggests from your own menu and what you’ve used before.</span></li>
+  </ul>
+  <button class="btn gold wide" data-a="go" data-id="setup1">Start: link my website</button>
+  <button class="btn ghost wide" style="margin-top:8px" data-a="skip">Skip to my day</button>
+  <p class="note">Menu, prices and services from thecreatistecatering.com. Clients and past jobs are samples.</p></div>`;
+}
+function vSetup1() {
+  const list = S.read ? `<div class="sec">Found on your site</div><div class="card" style="padding:2px 14px"><ul class="found">${SITE.map((f, i) => `<li style="animation-delay:${i * 0.16}s"><span class="ok">${ic('check', 15)}</span><div class="grow"><div class="t1">${f.n}</div><div class="t3">${esc(f.d)}</div><div class="t2" style="color:var(--gold)">${esc(f.to)}</div></div>${sw(S.linked[f.k], 'link', f.k, 'Link ' + f.n)}</li>`).join('')}</ul></div>
+    <details class="card"><summary class="t1" style="cursor:pointer">How this works for any website</summary><p class="t2">Built on Squarespace, Wix, WordPress or Shopify? Paste the address and we read your menu page and services. For enquiries you get a ready-made form to paste in, or you point your existing form at your Command.</p><pre>&lt;iframe src="https://creatistecommand.onrender.com/enquire/your-link"
+  style="width:100%;min-height:720px;border:0"&gt;&lt;/iframe&gt;</pre></details>
+    <button class="btn gold wide" data-a="go" data-id="setup2">Next: choose your tools</button>` : '';
+  return `<p class="t3">Step 1 of 2</p><h1>Link your website</h1><p class="lede">We read your site once and connect each part of it to your Command.</p>
+  <label class="lab" for="site">Your website</label><div class="row"><input id="site" class="inp" value="thecreatistecatering.com" autocomplete="off"><button class="btn gold" data-a="readsite">${S.read ? 'Linked' : 'Link'}</button></div>${list}`;
+}
+function modList() {
+  return [...new Set(MODS.map((m) => m.g))].map((g) => `<div class="sec">${g}</div><div class="card" style="padding:2px 14px">${MODS.filter((m) => m.g === g).map((m) => `<div class="mod ${on(m.k) ? '' : 'off'}"><span class="ic">${ic(m.i, 18)}</span><div class="grow"><div class="t1">${m.n}</div><div class="t3">${esc(m.d)}</div></div>${sw(on(m.k), 'mod', m.k, m.n, m.core)}</div>`).join('')}</div>`).join('');
+}
+const onCount = () => MODS.filter((m) => on(m.k)).length;
+function vSetup2() {
+  return `<p class="t3">Step 2 of 2</p><h1>Choose your tools</h1><p class="lede">Switch on what your business uses. Change it any time under More, Your tools.</p>
+  <div class="sec">Start from</div><div class="chips">${PRESETS.map(([n], i) => `<button class="chip ${S.preset === i ? 'on' : ''}" data-a="preset" data-id="${i}">${n}</button>`).join('')}</div>
+  <p class="count" style="margin-top:12px">${onCount()} tools on · ${MODS.length - onCount()} off</p>${modList()}
+  <button class="btn gold wide" style="margin-top:14px" data-a="finish">Open my Command</button>`;
+}
+function vToday() {
+  const cookIds = cookJobs(TODAY).map((j) => j.id);
+  const ents = entriesOn(TODAY).filter((e) => !(e.step && e.step.k === 'prep' && cookIds.includes(e.job)));
+  const newE = S.enquiries.filter((e) => e.status === 'new');
+  const asked = on('requests') ? S.requests.flatMap((r) => r.dates.filter((x) => x.st === 'asked').map((x) => ({ ...x, r }))) : [];
+  const owed = on('invoices') ? S.invoices.filter((i) => i.status === 'sent') : [];
+  const deps = on('deposits') ? S.holds.filter((h) => h.deposit) : [];
+  const wait = [];
+  if (newE.length) wait.push(`<button class="card tap gold" data-a="tab" data-id="enquiries"><div class="row"><span style="color:var(--gold)">${ic('inbox')}</span><div class="grow"><div class="t1">${newE.length} new enquir${newE.length > 1 ? 'ies' : 'y'}</div><div class="t3">${esc(newE.map((e) => first(client(e.client).name)).join(' and '))}, from your website</div></div>${ic('chev', 18)}</div></button>`);
+  if (asked.length) wait.push(`<button class="card tap" data-a="open" data-id="client|${asked[0].r.client}"><div class="row"><span style="color:var(--gold)">${ic('flag')}</span><div class="grow"><div class="t1">${esc(first(client(asked[0].r.client).name))} asked to hold ${asked.length} date${asked.length > 1 ? 's' : ''}</div><div class="t3">${asked.map((x) => fmt(x.d)).join(' and ')} · ${svc(asked[0].r.service).name}</div></div>${ic('chev', 18)}</div></button>`);
+  if (owed.length) wait.push(`<button class="card tap" data-a="open" data-id="money"><div class="row"><span style="color:var(--amber)">${ic('coins')}</span><div class="grow"><div class="t1">${owed.length} invoice${owed.length > 1 ? 's' : ''} awaiting payment</div><div class="t3">${esc(owed.map((i) => first(client(i.client).name)).join(', '))}</div></div><span class="money t1">${money(owed.reduce((a, i) => a + total(i.lines), 0))}</span></div></button>`);
+  if (deps.length) wait.push(`<button class="card tap" data-a="open" data-id="client|${deps[0].client}"><div class="row"><span style="color:var(--amber)">${ic('lock')}</span><div class="grow"><div class="t1">${deps.length} deposit${deps.length > 1 ? 's' : ''} owed</div><div class="t3">${esc(deps.map((h) => first(client(h.client).name) + ', ' + fmt(h.d)).join(' · '))}</div></div>${ic('chev', 18)}</div></button>`);
+  const week = [1, 2, 3, 4, 5, 6].map((n) => { const d = addD(TODAY, n); const e = entriesOn(d).filter((x) => x.c !== 'ord'); const o = entriesOn(d).filter((x) => x.c === 'ord');
+    return `<div class="item"><div style="width:62px;flex:none"><div class="t1">${DAYN[dow(d)]}</div><div class="t3">${dt(d).getUTCDate()} ${MON[dt(d).getUTCMonth()]}</div></div><div class="grow">${e.length ? e.map((x) => `<button class="txt" style="display:block" data-a="open" data-id="${x.go.join('|')}">${esc(x.label)}</button>`).join('') : `<span class="t3">${dow(d) === 0 ? 'Day off' : 'Nothing booked'}</span>`}${o.length ? `<div class="t3">${esc(o.map((x) => x.label).join(', '))}</div>` : ''}</div></div>`; }).join('');
+  const jots = S.jots.map((j) => `<div class="item"><span class="txt">${esc(j.t)}</span>${on('shopping') ? `<button class="chip" data-a="jotto" data-id="${j.id}" data-x="shop">${ic('cart', 14)}</button>` : ''}${on('prep') ? `<button class="chip" data-a="jotto" data-id="${j.id}" data-x="prep">${ic('knife', 14)}</button>` : ''}<button class="x" aria-label="Done" data-a="jotdel" data-id="${j.id}">${ic('check', 18)}</button></div>`).join('');
+  return `<h1>Good morning, Ellice</h1><p class="lede">Monday 30 November</p><div class="chips" style="margin:-4px 0 4px">${on('invoices') ? `<button class="chip gold" data-a="invnew" data-id="">${ic('plus', 13)} New invoice</button>` : ''}<button class="chip gold" data-a="holdsheet" data-id="">${ic('plus', 13)} Hold a date</button></div>
+  ${cookHtml(TODAY)}
+  ${on('mise') ? `<div class="card gold"><div class="row"><span style="color:var(--gold)">${ic('spark')}</span><input class="inp" id="mise" data-enter="mise" placeholder="Tell Mise: “Hannah paid £735”" autocomplete="off"></div></div>` : ''}
+  ${wait.length ? `<div class="sec">Waiting for you</div>${wait.join('')}` : ''}
+  <div class="sec">Today</div><div class="card" style="padding:4px 14px">${ents.length ? ents.map((e) => entryRow(e, true)).join('') : '<p class="empty">Nothing on today.</p>'}</div>
+  <div class="sec">Jot it down</div><div class="card"><input class="inp" id="jot" data-enter="jot" placeholder="Type, press enter. Sort it later." autocomplete="off">${jots ? `<div style="margin-top:6px">${jots}</div>` : ''}${jots && (on('shopping') || on('prep')) ? `<p class="note">${ic('cart', 13)} sends it to a shopping list, ${ic('knife', 13)} to a prep list.</p>` : ''}</div>
+  <div class="sec">The rest of the week</div><div class="card" style="padding:2px 14px">${week}</div>`;
+}
+function enqCard(e) {
+  const c = client(e.client);
+  const bits = [e.service ? svc(e.service).name : e.lane, e.date ? fmt(e.date) : '', e.guests ? e.guests + (e.guests > 1 ? ' people' : ' person') : '', e.area].filter(Boolean).join(' · ');
+  const st = { new: '<span class="badge new">New</span>', replied: '<span class="badge">Replied</span>', holding: '<span class="badge gold">Date held</span>', invoiced: '<span class="badge wait">Invoiced</span>', closed: '<span class="badge">Closed</span>' }[e.status] || '';
+  return `<button class="card tap" data-a="open" data-id="enquiry|${e.id}"><div class="row"><div class="grow t1">${esc(c.name)}</div>${st}</div><div class="t2" style="margin-top:2px">${esc(bits)}</div><div class="t2" style="margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">“${esc(e.msg)}”</div><div class="t3" style="margin-top:6px">${esc(e.when)} · ${esc(e.lane)} form</div></button>`;
+}
+function vEnquiries() {
+  const g = (f) => S.enquiries.filter(f);
+  const fresh = g((e) => e.status === 'new'), moving = g((e) => ['replied', 'holding', 'invoiced'].includes(e.status)), closed = g((e) => e.status === 'closed');
+  return `<h1>Enquiries</h1><p class="lede">Straight from the enquiry form on your website.</p>
+  <div class="sec">New</div>${fresh.length ? fresh.map(enqCard).join('') : '<p class="empty">You’re all caught up.</p>'}
+  ${moving.length ? `<div class="sec">In progress</div>${moving.map(enqCard).join('')}` : ''}${closed.length ? `<div class="sec">Closed</div>${closed.map(enqCard).join('')}` : ''}`;
+}
+function vEnquiry(id) {
+  const e = S.enquiries.find((x) => x.id === id); if (!e) return '<p class="empty">Not found.</p>';
+  const c = client(e.client);
+  const rows = [['Service', e.service ? svc(e.service).name : e.lane], ['Date', e.date ? fmt(e.date) : 'Not set'], ['Guests', e.guests || ''], ['Area', e.area], ['Budget', e.budget]].concat(e.answers).filter((r) => r[1]);
+  const hold = S.holds.find((h) => h.from === e.id);
+  return `<div class="card"><div class="row"><div class="grow"><div class="t1" style="font-size:19px">${esc(c.name)}</div><div class="t3">${esc(c.phone)} · ${esc(c.email)}</div></div><button class="btn sm" data-a="open" data-id="client|${c.id}">Client</button></div></div>
+  <div class="card"><div class="t3" style="margin-bottom:6px">${esc(e.when)} · ${esc(e.lane)} form</div><p style="margin:0 0 10px;font-family:'Playfair Display',serif;font-style:italic;font-size:17px">“${esc(e.msg)}”</p>${rows.map(([k, v]) => `<div class="row" style="padding:6px 0;border-top:1px solid var(--line)"><span class="t3" style="width:96px;flex:none">${esc(k)}</span><span class="t2" style="color:var(--ink)">${esc(v)}</span></div>`).join('')}</div>
+  ${hold ? `<div class="card gold"><div class="t1">${ic('flag', 16)} ${fmt(hold.d)} is held for ${esc(first(c.name))}</div><div class="t3">It’s pencilled in your Diary and on ${esc(first(c.name))}’s page.</div></div>` : ''}
+  ${e.status === 'closed' ? '<p class="empty">You closed this enquiry.</p>' : `<div class="btns"><button class="btn gold" data-a="reply" data-id="${e.id}">${ic('msg', 18)} Reply</button>${e.date && !hold ? `<button class="btn" data-a="holdsheet" data-id="${e.client}" data-x="${e.id}">${ic('flag', 18)} Hold the date</button>` : ''}${on('invoices') ? `<button class="btn" data-a="invfrom" data-id="${e.id}">${ic('coins', 18)} Build invoice</button>` : `<button class="btn" data-a="bookin" data-id="${e.id}">${ic('check', 18)} Book it in</button>`}</div>
+  <button class="btn ghost danger wide" style="margin-top:8px" data-a="close" data-id="${e.id}">${S.confirmClose === e.id ? 'Tap again to close it' : 'Not for us'}</button>`}`;
+}
+function clientRows(f) {
+  const q = (f || '').toLowerCase();
+  return S.clients.filter((c) => !q || (c.name + ' ' + (c.company || '')).toLowerCase().includes(q)).map((c) => {
+    const nextJob = S.jobs.filter((j) => j.client === c.id && j.day >= TODAY).sort((a, b) => a.day.localeCompare(b.day))[0];
+    const enq = S.enquiries.find((e) => e.client === c.id && e.status !== 'closed');
+    const asked = on('requests') && S.requests.some((r) => r.client === c.id && r.dates.some((x) => x.st === 'asked'));
+    const owes = on('invoices') && S.invoices.some((i) => i.client === c.id && i.status === 'sent');
+    const sub = nextJob ? 'Next: ' + fmt(nextJob.day) + ' · ' + svc(nextJob.service).name : enq ? 'Enquiry · ' + (enq.service ? svc(enq.service).name : enq.lane) : 'No upcoming jobs';
+    return `<button class="item" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="open" data-id="client|${c.id}"><div class="grow"><div class="t1">${esc(c.name)}${c.company ? ` <span class="t3">${esc(c.company)}</span>` : ''}</div><div class="t3">${esc(sub)}</div></div>${c.regular ? '<span class="badge gold">Regular</span>' : ''}${asked ? '<span class="badge new">Asked</span>' : ''}${owes ? '<span class="badge wait">Owes</span>' : ''}</button>`;
+  }).join('') || '<p class="empty">No one by that name.</p>';
+}
+function vClients() {
+  return `<h1>Clients</h1><p class="lede">Everyone you cook for, with their dates and invoices.</p><input class="inp" id="filter" data-in="filter" placeholder="Search clients" value="${esc(S.filter)}" autocomplete="off"><div class="card" id="clientlist" style="padding:2px 14px;margin-top:10px">${clientRows(S.filter)}</div>`;
+}
+function vClient(id) {
+  const c = client(id);
+  const reqs = on('requests') ? S.requests.filter((r) => r.client === id) : [];
+  const holds = S.holds.filter((h) => h.client === id);
+  const jobs = S.jobs.filter((j) => j.client === id).sort((a, b) => a.day.localeCompare(b.day));
+  const invs = on('invoices') ? S.invoices.filter((i) => i.client === id) : [];
+  const enqs = S.enquiries.filter((e) => e.client === id);
+  const reqHtml = reqs.map((r) => `<div class="card gold"><div class="t1">Asked to hold ${r.dates.length > 1 ? 'these dates' : 'this date'}</div><div class="t3">${svc(r.service).name} · asked ${esc(r.asked)} on your website</div>${r.dates.map((x) => `<div class="row" style="padding:10px 0 0"><div class="grow t1">${fmt(x.d)}</div>${x.st === 'asked' ? `<button class="btn sm gold" data-a="accept" data-id="${r.id}" data-x="${x.d}">Accept</button><button class="btn sm ghost" data-a="decline" data-id="${r.id}" data-x="${x.d}">Can’t do it</button>` : x.st === 'held' ? '<span class="badge gold">Held</span>' : '<span class="badge">Declined</span>'}</div>`).join('')}${on('deposits') ? `<p class="note">Accepting holds the date in your Diary and emails ${esc(first(c.name))} the £15 deposit details.</p>` : ''}</div>`).join('');
+  return `<div class="card"><div class="row"><div class="grow"><div class="t1" style="font-size:20px;font-family:'Playfair Display',serif">${esc(c.name)}</div>${c.company ? `<div class="t3">${esc(c.company)}</div>` : ''}</div>${c.regular ? '<span class="badge gold">Regular</span>' : ''}</div><div class="t2" style="margin-top:6px">${esc(c.phone)}<br>${esc(c.email)}</div>${c.note ? `<p class="t2" style="margin:8px 0 0">${esc(c.note)}</p>` : ''}
+  <div class="btns"><button class="btn sm" data-a="msg" data-id="${c.id}">${ic('msg', 16)} Message</button>${on('invoices') ? `<button class="btn sm" data-a="invnew" data-id="${c.id}">${ic('coins', 16)} New invoice</button>` : ''}<button class="btn sm" data-a="holdsheet" data-id="${c.id}">${ic('flag', 16)} Hold a date</button></div></div>
+  ${reqHtml}
+  ${holds.length ? `<div class="sec">Held dates</div><div class="card" style="padding:4px 14px">${holds.map((h) => `<div class="item"><div class="grow"><div class="t1">${fmt(h.d)}</div><div class="t3">${svc(h.service).name}${h.deposit ? ' · £15 deposit owed' : ''}</div></div>${h.deposit ? `<button class="btn sm" data-a="deposit" data-id="${h.id}">Deposit in</button>` : `<button class="btn sm" data-a="confirmhold" data-id="${h.id}">Book it</button>`}<button class="x" aria-label="Release" data-a="release" data-id="${h.id}">${ic('x', 16)}</button></div>`).join('')}</div>` : ''}
+  <div class="sec">Jobs</div><div class="card" style="padding:4px 14px">${jobs.length ? jobs.map((j) => `<button class="item" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="open" data-id="job|${j.id}"><div class="grow"><div class="t1">${fmt(j.day)}</div><div class="t3">${svc(j.service).name}</div></div><span class="badge ${statusOf(j)[1]}">${statusOf(j)[0]}</span></button>`).join('') : '<p class="empty">No jobs yet.</p>'}</div>
+  ${invs.length ? `<div class="sec">Invoices</div><div class="card" style="padding:4px 14px">${invs.map((i) => `<button class="item" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left" data-a="open" data-id="invoice|${i.id}"><div class="grow"><div class="t1">${esc(i.no)}</div><div class="t3">${svc(i.service).name} · ${fmt(i.day)}</div></div><span class="money">${money(total(i.lines))}</span><span class="badge ${i.status === 'paid' ? 'paid' : i.status === 'sent' ? 'wait' : ''}">${{ paid: 'Paid', sent: 'Sent', draft: 'Draft' }[i.status]}</span></button>`).join('')}</div>` : ''}
+  ${enqs.length ? `<div class="sec">Enquiries</div>${enqs.map(enqCard).join('')}` : ''}`;
+}
+/* ---------- the job: everything for one client's service ---------- */
+function shopSugs(j) {
+  const have = new Set(j.shop.map((x) => x.n.toLowerCase())), out = [];
+  dishes(j).forEach((dn) => (ING[dn] || []).forEach(([n, s]) => { if (!have.has(n.toLowerCase()) && !out.some((o) => o.n === n)) out.push({ n, s, src: on('recipes') ? 'From your recipes' : 'For this menu' }); }));
+  return out;
+}
+function prepSugs(j) {
+  const have = new Set(j.prep.map((x) => x.n.toLowerCase())), out = [];
+  dishes(j).forEach((dn) => (PREPS[dn] || []).forEach((n) => { if (!have.has(n.toLowerCase()) && !out.includes(n)) out.push(n); }));
+  PREP_ALWAYS.forEach((n) => { if (!have.has(n.toLowerCase()) && !out.includes(n)) out.push(n); });
+  return out.map((n) => ({ n, src: 'From last time' }));
+}
+const itemRow = (x, list, jid) => (S.editing === x.id
+  ? `<div class="item"><input class="inp" id="edit-${x.id}" data-enter="saveedit" data-id="${jid}" data-x="${list}|${x.id}" value="${esc(x.n)}" autocomplete="off"><button class="btn sm gold" data-a="saveedit" data-id="${jid}" data-x="${list}|${x.id}">Save</button></div>`
+  : `<div class="item ${x.done ? 'done' : ''}">${tickBtn(x.done, 'tick', jid, list + '|' + x.id)}<button class="txt" data-a="edititem" data-id="${x.id}">${esc(x.n)}</button><button class="x" aria-label="Remove" data-a="rmitem" data-id="${jid}" data-x="${list}|${x.id}">${ic('x', 16)}</button></div>`);
+function listCard(j, kind) {
+  const items = j[kind], sugs = kind === 'shop' ? shopSugs(j) : prepSugs(j);
+  const doneN = items.filter((x) => x.done).length;
+  let rows = '';
+  if (kind === 'shop') { const groups = [...new Set(items.map((x) => x.s || 'Anywhere'))]; rows = groups.map((g) => `<div class="group">${esc(SHOP_PLACE[g] || g)}</div>` + items.filter((x) => (x.s || 'Anywhere') === g).map((x) => itemRow(x, 'shop', j.id)).join('')).join(''); }
+  else rows = items.map((x) => itemRow(x, 'prep', j.id)).join('');
+  const shops = [...new Set(items.filter((x) => !x.done).map((x) => x.s || 'Anywhere'))].filter((x) => x !== 'Anywhere');
+  return `<div class="sec" id="sec-${kind}">${kind === 'shop' ? 'Shopping list' : 'Prep list'} <span class="t3">${doneN} of ${items.length} ${kind === 'shop' ? 'bought' : 'done'}</span></div><div class="card">
+  <input class="inp" id="ac-in-${kind}" data-ac="${kind}" data-id="${j.id}" data-enter="acadd" placeholder="${kind === 'shop' ? 'Add an item: start typing' : 'Add a prep task: start typing'}" autocomplete="off"><div class="sug" id="ac-${kind}"></div>
+  ${sugs.length ? `<div class="t3" style="margin:10px 0 6px">${esc(sugs[0].src)}, tap to add</div><div class="chips">${sugs.slice(0, 8).map((x, k) => `<button class="chip gold" data-a="addsug" data-id="${j.id}" data-x="${kind}|${k}">${ic('plus', 13)} ${esc(x.n)}</button>`).join('')}</div>` : ''}
+  <div style="margin-top:6px">${rows || `<p class="empty">Nothing yet. Type above or tap a suggestion.</p>`}</div>
+  ${kind === 'shop' && on('route') && shops.length ? `<button class="btn wide" style="margin-top:10px" data-a="route" data-id="${j.id}">${ic('map', 18)} Plan my route · ${shops.length} shop${shops.length > 1 ? 's' : ''}</button>` : ''}</div>`;
+}
+function vJob(id) {
+  const j = job(id); if (!j) return '<p class="empty">Not found.</p>';
+  const c = client(j.client), s = svc(j.service), i = j.inv ? inv(j.inv) : null, [stL, stC] = statusOf(j);
+  const dayRows = on('days') ? `<div class="sec">The days</div><div class="card" style="padding:4px 14px">${j.days.slice().sort((a, b) => a.d.localeCompare(b.d)).map((x) => `<div class="item">${tickBtn(x.done, 'stepdone', j.id, x.id)}<div class="grow"><div class="t1">${stepName(j, x)}</div><div class="t3">${fmt(x.d)}${x.d === TODAY ? ' · today' : ''}</div></div></div>`).join('')}<div class="item"><span class="tick" style="border-color:var(--gold);color:var(--gold)">${ic('truck', 15)}</span><div class="grow"><div class="t1">${esc(s.day)}</div><div class="t3">${fmt(j.day)}${j.time ? ' · ' + fmtTime(j.time) : ''}</div></div></div><button class="btn sm wide" style="margin:6px 0 10px" data-a="plan" data-id="${j.id}">Change the days</button></div>` : '';
+  const menu = i && on('invoices') ? `<div class="sec">On the menu <span class="t3">from invoice ${esc(i.no)}</span></div><div class="card" style="padding:4px 14px">${i.lines.filter((l) => l.p > 0).map((l) => `<div class="item"><span style="width:34px;color:var(--gold)">${l.q}×</span><span class="grow">${esc(l.n)}</span></div>`).join('')}</div>` : '';
+  return `<div class="card"><div class="row"><button class="grow" style="background:none;border:0;padding:0;text-align:left" data-a="open" data-id="client|${c.id}"><div class="t1" style="font-size:20px;font-family:'Playfair Display',serif">${esc(c.name)}</div><div class="t2">${esc(s.name)}</div></button><span class="badge ${stC}">${stL}</span></div>
+  <div class="row" style="margin-top:10px"><span style="color:var(--gold)">${ic('truck', 18)}</span><div class="grow t1">${esc(s.day)} · ${fmt(j.day)}${j.time ? ' · ' + fmtTime(j.time) : ''}</div></div>
+  ${i && on('invoices') ? `<button class="row" style="margin-top:8px;width:100%;background:none;border:0;padding:0;text-align:left" data-a="open" data-id="invoice|${i.id}"><span style="color:var(--gold)">${ic('coins', 18)}</span><span class="grow t2">Invoice ${esc(i.no)}</span><span class="money t1">${money(total(i.lines))}</span>${ic('chev', 16)}</button>` : ''}
+  ${!i && on('invoices') ? `<button class="btn sm" style="margin-top:10px" data-a="invjob" data-id="${j.id}">${ic('coins', 16)} Build the invoice</button>` : ''}</div>
+  ${dayRows}${menu}${on('shopping') ? listCard(j, 'shop') : ''}${on('prep') ? (svc(j.service).pl === 'Cook' ? cookLink(j) : listCard(j, 'prep')) : ''}
+  <div class="sec">Notes</div><textarea class="inp" id="notes" data-in="notes" data-id="${j.id}" placeholder="Anything to remember">${esc(j.notes)}</textarea>
+  <div class="btns"><button class="btn" data-a="msg" data-id="${c.id}">${ic('msg', 18)} Message ${esc(first(c.name))}</button></div>`;
+}
+
+/* ---------- diary ---------- */
+function chipOf(e) {
+  const [a, b] = e.label.split(' \u00b7 ');
+  if (e.c === 'ord') return `<span class="cc ord">${ic('bag', 10)}${esc(b || '')}</span>`;
+  if (e.c === 'step') return `<span class="cc step">${ic(e.icon, 10)}${esc(b || '')}</span>`;
+  return `<span class="cc ${e.c}">${esc(a)}</span>`;
+}
+function vDiary() {
+  const [y, m] = S.month.split('-').map(Number);
+  const firstD = `${y}-${String(m).padStart(2, '0')}-01`;
+  let d = firstD; while (dow(d) !== 1) d = addD(d, -1);
+  const cells = [];
+  for (let k = 0; k < 42; k++) { cells.push(d); d = addD(d, 1); if (k % 7 === 6 && Number(d.slice(5, 7)) !== m && d > firstD) break; }
+  const grid = cells.map((c) => { const es = entriesOn(c); const out = Number(c.slice(5, 7)) !== m;
+    return `<button class="cell ${out ? 'out' : ''} ${dow(c) === 0 ? 'sun' : ''} ${c === TODAY ? 'today' : ''} ${c === S.selDay ? 'sel' : ''}" data-a="day" data-id="${c}" aria-label="${fmt(c)}, ${es.length} things"><span class="n">${dt(c).getUTCDate()}</span>${es.slice(0, 3).map(chipOf).join('')}${es.length > 3 ? `<span class="cc more">+${es.length - 3} more</span>` : ''}</button>`; }).join('');
+  const sel = entriesOn(S.selDay);
+  return `<h1>Diary</h1><p class="lede">Jobs land here when they’re paid. Shop and prep days come with them.</p>
+  <div class="row" style="margin:4px 0 10px"><button class="iconbtn" data-a="month" data-id="-1" aria-label="Previous month">${ic('back', 18)}</button><div class="grow" style="text-align:center;font:600 19px 'Playfair Display',serif">${MONL[m - 1]} ${y}</div><button class="iconbtn" data-a="month" data-id="1" aria-label="Next month">${ic('chev', 18)}</button></div>
+  <div class="cal">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((x) => `<div class="dow">${x}</div>`).join('')}${grid}</div>
+  <div class="key"><span><i style="background:var(--gold)"></i>Paid & booked</span><span><i style="border:1px dashed var(--gold)"></i>Pencilled: invoice sent or date held</span>${on('days') ? `<span>${ic('cart', 13)}${ic('knife', 13)} Shop & prep days</span>` : ''}${on('orders') ? `<span>${ic('bag', 13)} Orders</span>` : ''}</div>
+  <div class="daypanel"><div class="sec">${fmt(S.selDay)}${S.selDay === TODAY ? ' · today' : ''}${dow(S.selDay) === 0 ? ' · day off' : ''}</div><div class="card" style="padding:4px 14px">${sel.length ? sel.map((e) => entryRow(e, true)).join('') : '<p class="empty">Nothing on this day yet.</p>'}</div>
+  <div class="btns">${cookJobs(S.selDay).length ? `<button class="btn sm gold" data-a="open" data-id="cook|${S.selDay}">${ic('knife', 16)} Open the cook day</button>` : ''}<button class="btn sm" data-a="holdsheet" data-id="" data-x="day|${S.selDay}">${ic('flag', 16)} Hold this date</button>${on('invoices') ? `<button class="btn sm" data-a="invday" data-id="${S.selDay}">${ic('coins', 16)} Invoice for this day</button>` : ''}</div></div>`;
+}
+
+/* ---------- more, money, invoices ---------- */
+const listBtns = (r) => r.map(([go, i, n, d]) => `<button class="item lb" data-a="open" data-id="${go}"><span class="icb">${ic(i, 18)}</span><div class="grow"><div class="t1">${esc(n)}</div><div class="t3">${esc(d)}</div></div>${ic('chev', 18)}</button>`).join('');
+const PAGE_MODS = ['quotes', 'tastings', 'expenses', 'packing', 'recipes', 'allergens', 'stock', 'suppliers', 'team', 'designs', 'ideas', 'insights'];
+function vMore() {
+  const rows = [];
+  if (on('invoices')) { const o = S.invoices.filter((i) => i.status === 'sent'); rows.push(['money', 'coins', 'Money', o.length ? `${o.length} awaiting payment · ${money(o.reduce((a, i) => a + total(i.lines), 0))}` : 'Invoices and payments']); }
+  if (on('orders')) rows.push(['orders', 'bag', 'Order pages', 'Clean Dream · Christmas trays']);
+  if (on('reviews')) rows.push(['mod|reviews', 'star', 'Reviews', 'One waiting for your approval']);
+  MODS.filter((m) => on(m.k) && PAGE_MODS.includes(m.k)).forEach((m) => rows.push(['mod|' + m.k, m.i, m.n, m.d]));
+  const sys = [['tools', 'grid', 'Your tools', `${onCount()} on · ${MODS.length - onCount()} off`], ['site', 'globe', 'Your website', `thecreatistecatering.com · ${Object.values(S.linked).filter(Boolean).length} of ${SITE.length} parts linked`], ['mod|settings', 'pen', 'Settings & help', 'Profile, invoice details, notifications']];
+  return `<h1>More</h1><p class="lede">Only the tools you switched on show here.</p>${rows.length ? `<div class="card" style="padding:2px 14px">${listBtns(rows)}</div>` : ''}<div class="sec">Make it yours</div><div class="card" style="padding:2px 14px">${listBtns(sys)}</div>`;
+}
+const invRow = (i) => `<button class="item lb" data-a="open" data-id="invoice|${i.id}"><div class="grow"><div class="t1">${esc(client(i.client).name)}</div><div class="t3">${esc(i.no)} · ${svc(i.service).name} · ${fmt(i.day)}</div></div><span class="money t1">${money(total(i.lines))}</span></button>`;
+function vMoney() {
+  const owed = S.invoices.filter((i) => i.status === 'sent'), paid = S.invoices.filter((i) => i.status === 'paid'), drafts = S.invoices.filter((i) => i.status === 'draft');
+  const sum = (a) => a.reduce((t, i) => t + total(i.lines), 0);
+  const block = (t, a) => (a.length ? `<div class="sec">${t}</div><div class="card" style="padding:2px 14px">${a.map(invRow).join('')}</div>` : '');
+  return `<h1>Money</h1><p class="lede">Invoices built from your menu, and who has paid.</p>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"><div class="card"><div class="t3">Owed to you</div><div class="big" style="color:var(--amber)">${money(sum(owed))}</div><div class="t3">${owed.length} invoice${owed.length === 1 ? '' : 's'}</div></div><div class="card"><div class="t3">Paid this month</div><div class="big" style="color:var(--sage)">${money(sum(paid))}</div><div class="t3">${paid.length} invoice${paid.length === 1 ? '' : 's'}</div></div></div>
+  <button class="btn gold wide" data-a="invnew" data-id="">${ic('plus', 18)} New invoice</button>${block('Awaiting payment', owed)}${block('Drafts', drafts)}${block('Paid', paid)}`;
+}
+function vInvoice(id) {
+  const i = inv(id); if (!i) return '<p class="empty">Not found.</p>';
+  const c = client(i.client), j = i.job ? job(i.job) : null;
+  const badge = { paid: '<span class="badge paid">Paid</span>', sent: '<span class="badge wait">Awaiting payment</span>', draft: '<span class="badge">Draft</span>' }[i.status];
+  return `<div class="card"><div class="row"><div class="grow"><div class="t3">Invoice</div><div class="t1" style="font-size:20px;font-family:'Playfair Display',serif">${esc(i.no)}</div></div>${badge}</div><div class="t2" style="margin-top:8px">${esc(c.name)}${c.company ? ', ' + esc(c.company) : ''}<br>${svc(i.service).name} · ${fmt(i.day)}${i.time ? ' · ' + fmtTime(i.time) : ''}</div></div>
+  <div class="card" style="padding:4px 14px">${i.lines.map((l) => `<div class="item"><span style="width:34px;color:var(--gold)">${l.q}×</span><span class="grow">${esc(l.n)}</span><span class="money">${money(l.q * l.p)}</span></div>`).join('')}<div class="total"><span>Total</span><span class="big">${money(total(i.lines))}</span></div></div>
+  <div class="btns">${i.status === 'draft' ? `<button class="btn gold" data-a="send" data-id="${i.id}">Send to ${esc(first(c.name))}</button>` : ''}${i.status === 'sent' ? `<button class="btn gold" data-a="paid" data-id="${i.id}">${ic('check', 18)} Mark paid</button>` : ''}${i.status === 'paid' && on('receipts') ? `<button class="btn" data-a="receipt" data-id="${i.id}">${ic('doc', 18)} Send receipt</button>` : ''}${i.status !== 'paid' ? `<button class="btn" data-a="invedit" data-id="${i.id}">${ic('pen', 18)} Edit</button>` : ''}${j ? `<button class="btn" data-a="open" data-id="job|${j.id}">Open the job</button>` : ''}</div>`;
+}
+function vInvEdit() {
+  const d = S.draft; if (!d) return '<p class="empty">Nothing to edit. Go back.</p>';
+  const lines = d.lines.map((l) => `<div class="line"><span>${esc(l.n)}<span class="t3" style="display:block">${money(l.p)} each</span></span><div class="stepper"><button data-a="qty" data-id="${l.id}" data-x="-1" aria-label="One fewer">−</button><span>${l.q}</span><button data-a="qty" data-id="${l.id}" data-x="1" aria-label="One more">+</button></div><span class="money" style="min-width:62px;text-align:right">${money(l.q * l.p)}</span><button class="x" aria-label="Remove" data-a="rmline" data-id="${l.id}">${ic('x', 16)}</button></div>`).join('');
+  return `<p class="t3">${d.id ? 'Editing invoice ' : 'New invoice · '}${esc(d.no)}</p>
+  <label class="lab" for="f-client">Client</label><select class="inp" id="f-client" data-in="draft" data-f="client">${S.clients.map((c) => `<option value="${c.id}" ${c.id === d.client ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+  <label class="lab" for="f-svc">Service</label><select class="inp" id="f-svc" data-in="draft" data-f="service">${SERVICES.map((s) => `<option value="${s.id}" ${s.id === d.service ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+  <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:10px"><div><label class="lab" for="f-day">${esc(svc(d.service).day)} on</label><input type="date" class="inp" id="f-day" data-in="draft" data-f="day" value="${esc(d.day || '')}"></div><div><label class="lab" for="f-time">Time</label><input type="time" class="inp" id="f-time" data-in="draft" data-f="time" value="${esc(d.time || '')}"></div></div>
+  <label class="lab" for="ac-in-inv">What they’re having</label><input class="inp" id="ac-in-inv" data-ac="inv" data-enter="acadd" placeholder="Type it like your notes: s garlic prawn, l jerk, mac" autocomplete="off"><div class="sug" id="ac-inv"></div>
+  <div class="card" style="padding:2px 14px;margin-top:10px">${lines || `<p class="empty">Nothing added yet. Suggestions come from ${S.linked.menu ? 'your website’s menu and ' : ''}invoices you’ve sent before.</p>`}${d.lines.length ? `<div class="total"><span>Total</span><span class="big">${money(total(d.lines))}</span></div>` : ''}</div>
+  <p class="note">S and L are 32oz and 58oz. Not on your menu? Type it with a price, like “Birthday cake £45”.</p>
+  <details class="card"><summary class="t1" style="cursor:pointer">More options</summary><label class="lab" for="f-notes">Note on the invoice</label><textarea class="inp" id="f-notes" data-in="draft" data-f="notes">${esc(d.notes || '')}</textarea>${on('deposits') ? `<button class="btn sm" style="margin-top:10px" data-a="deduct">− Take off the £15 deposit</button>` : ''}<p class="note">Bank details, numbering and your logo come from Settings, set once.</p></details>`;
+}
+function vTools() {
+  return `<h1>Your tools</h1><p class="lede">Off means gone from your menus, pages and lists, not tucked away. Switch it back on any time.</p><div class="sec">Start from</div><div class="chips">${PRESETS.map(([n], i) => `<button class="chip ${S.preset === i ? 'on' : ''}" data-a="preset" data-id="${i}">${n}</button>`).join('')}</div><p class="count" style="margin-top:12px">${onCount()} tools on · ${MODS.length - onCount()} off</p>${modList()}`;
+}
+const EMBED = `<pre>&lt;iframe src="https://creatistecommand.onrender.com/enquire/your-link"\n  style="width:100%;min-height:720px;border:0"&gt;&lt;/iframe&gt;</pre>`;
+function vSite() {
+  return `<h1>Your website</h1><p class="lede">thecreatistecatering.com is linked. Each part of it feeds your Command.</p><div class="card" style="padding:2px 14px">${SITE.map((f) => `<div class="mod ${S.linked[f.k] ? '' : 'off'}"><span class="ic">${ic('link', 18)}</span><div class="grow"><div class="t1">${f.n}</div><div class="t3">${esc(f.d)}</div><div class="t2" style="color:var(--gold)">${esc(f.to)}</div></div>${sw(S.linked[f.k], 'link', f.k, 'Link ' + f.n)}</div>`).join('')}</div>
+  <button class="btn wide" data-a="reread">${ic('globe', 18)} Read my site again</button>
+  <div class="sec">For any other website</div><div class="card"><p class="t2" style="margin-top:0">A chef whose site is on Squarespace, Wix, WordPress or Shopify pastes this where the enquiry form should go. Their menu page is read the same way yours is.</p>${EMBED}</div>`;
+}
+function vOrders() {
+  const ups = S.orders.filter((o) => o.d >= TODAY);
+  return `<h1>Order pages</h1><p class="lede">Orders from your website land here and on their day in the Diary.</p>
+  <div class="card"><div class="row"><div class="grow"><div class="t1">Clean Dream</div><div class="t3">/cleandream · weekdays · orders by 10am</div></div><span class="badge paid">Open</span></div></div>
+  <div class="card"><div class="row"><div class="grow"><div class="t1">Christmas trays</div><div class="t3">/christmas · collect Thursday 24 December</div></div><span class="badge paid">Open</span></div></div>
+  <div class="sec">Coming up</div><div class="card" style="padding:4px 14px">${ups.slice(0, 9).map((o) => `<div class="item"><div style="width:92px;flex:none" class="t2">${fmt(o.d)}</div><div class="grow"><div class="t1">${esc(o.t)} · ${o.n} ${o.u}</div>${o.note ? `<div class="t3">${esc(o.note)}</div>` : ''}</div></div>`).join('')}</div>`;
+}
+function vMod(k) {
+  if (k === 'settings') return `<h1>Settings & help</h1><p class="lede">Profile, invoice details, notifications and help.</p><div class="card"><p class="t2" style="margin:0">A placeholder in the prototype. In the real Command it keeps everything you’ve set already: bank details, numbering, receipts, your phone calendar and notifications.</p></div>`;
+  if (k === 'reviews') return `<h1>Reviews</h1><p class="lede">You approve each one before it shows on your website.</p><div class="card"><p style="margin:0 0 6px;font-family:'Playfair Display',serif;font-style:italic;font-size:17px">“The Loaded Bar was the talk of the night. Everyone went back for seconds.”</p><div class="t3">Sample review · waiting for you</div><div class="btns"><button class="btn sm gold" data-a="toastit" data-id="Approved: it shows in Our Portfolio">Approve</button><button class="btn sm ghost" data-a="toastit" data-id="Hidden from your site">Hide</button></div></div>`;
+  const m = MODS.find((x) => x.k === k) || { n: 'Tool', d: '' };
+  return `<h1>${esc(m.n)}</h1><p class="lede">${esc(m.d)}</p><div class="card"><p class="t2" style="margin:0 0 10px">Switched on. In the real Command this is the ${esc(m.n.toLowerCase())} page you already have, showing only because you chose it.</p><button class="btn sm" data-a="mod" data-id="${k}">Switch it off</button></div>`;
+}
+/* ---------- cook day: the running order and pack lists, written from the day's invoices ---------- */
+const SIZE_OF = (n) => (/ (32oz|17oz foil pack)$/.test(n) ? 'S' : / (58oz|23oz foil pack)$/.test(n) ? 'L' : '');
+const BASE_OF = (n) => n.replace(/ (32|58)oz$/, '').replace(/ (17|23)oz foil pack$/, '');
+const SHORT = { 'Creamy red potato mash': 'Creamy mash', 'Fragrant coconut white rice': 'Coconut rice', 'Garlic & herb prawns': 'Garlic prawns', 'Mac & cheese': 'Mac', 'Roast cubed sweet potato': 'Sweet potato', 'Whole roasted sweet potato': 'Whole sweet potato', 'Asparagus & tenderstem broccoli': 'Asparagus & tenderstem', 'Tomato & red pepper bulgur': 'Bulgur', 'Sweet potato & halloumi hash': 'Halloumi hash' };
+// What each dish asks of the cook morning: [block, step]. a = starches & roasting, m = mac & veg, b = bases & sauces (counted), c = mince & seafood, p = proteins (counted)
+const COOK = {
+  'Chicken pasta': [['a', 'Boil pasta'], ['b', 'Pasta base & season corn'], ['p', 'Boneless sweet chilli chicken, for the pasta']],
+  'Prawn pasta': [['a', 'Boil pasta'], ['b', 'Pasta base & season corn'], ['c', 'Cook prawns']],
+  'Sausage pasta': [['a', 'Boil pasta'], ['b', 'Pasta base & season corn'], ['c', 'Cook sausage']],
+  'Creamy Alfredo pasta': [['a', 'Boil pasta'], ['b', 'Alfredo sauce']], 'Tuna pasta salad': [['a', 'Boil pasta'], ['b', 'Tuna mix']],
+  'Fragrant coconut white rice': [['a', 'Rice on']], 'Seasoned rice': [['a', 'Rice on']], 'Rice & peas': [['a', 'Rice & peas on']], 'Tomato & red pepper bulgur': [['a', 'Bulgur on']],
+  'Creamy red potato mash': [['a', 'Steam potatoes']], 'Roast cubed sweet potato': [['a', 'Roast sweet potato']], 'Whole roasted sweet potato': [['a', 'Roast sweet potato']],
+  'Baked plantain': [['a', 'Roast plantain']], 'Sweet potato & halloumi hash': [['a', 'Roast sweet potato'], ['m', 'Halloumi hash']], 'Boiled eggs': [['a', 'Boil eggs']],
+  'Mac & cheese': [['m', 'Mac & cheese']], 'Honey glazed carrots': [['m', 'Glaze carrots']], 'Steamed mixed veg': [['m', 'Steam veg']], 'Asparagus & tenderstem broccoli': [['m', 'Asparagus & tenderstem']], 'Sweetcorn cobettes': [['m', 'Sweetcorn']],
+  'Ginger soy beef': [['c', 'Cook mince']], 'Beef mince': [['c', 'Cook mince']], 'Garlic & herb prawns': [['c', 'Cook prawns']], 'Turkey meatballs': [['c', 'Turkey meatballs']], 'Lamb koftas': [['c', 'Lamb koftas']], 'Tuna fishcakes': [['c', 'Tuna fishcakes']],
+  'Garlic white sauce': [['b', 'Garlic white sauce']], 'Sweet chilli BBQ sauce': [['b', 'Sweet chilli BBQ sauce']],
+};
+const PROTEINS = new Set(['Skinless jerk thigh', 'Teriyaki drums', 'Chicken thigh', 'Chicken wings', 'Chicken drumsticks', 'Salmon', 'Salmon bites', 'Blackened Cajun basa']);
+const ORDER = ['Boil pasta', 'Rice on', 'Rice & peas on', 'Bulgur on', 'Boil eggs', 'Steam potatoes', 'Roast sweet potato', 'Roast plantain', 'Mac & cheese', 'Halloumi hash', 'Glaze carrots', 'Steam veg', 'Cook mince', 'Cook prawns', 'Cook sausage'];
+const MERGE = ['Cook', 'Roast', 'Steam', 'Boil'];
+const rank = (p) => { const i = ORDER.indexOf(p); return i < 0 ? 99 : i; };
+const kid = (k) => k.replace(/[^a-z0-9]/gi, '_');
+const countText = (c) => [c.S ? c.S + ' small' : '', c.L ? c.L + ' large' : ''].filter(Boolean).join(' + ');
+const cookJobs = (d) => (on('prep') ? S.jobs.filter((j) => (j.status === 'paid' || j.status === 'booked') && j.inv && svc(j.service).pl === 'Cook' && (j.days || []).some((x) => x.k === 'prep' && x.d === d)).sort((a, b) => (a.time || '').localeCompare(b.time || '')) : []);
+const cookState = (d) => { S.cook = S.cook || {}; return (S.cook[d] = S.cook[d] || { done: {}, edits: {}, extra: [], packed: {} }); };
+function mergeSame(ps) { // "Cook mince" + "Cook prawns" -> "Cook mince & prawns"
+  const out = [];
+  ps.forEach((p) => { const [w, ...rest] = p.split(' '); const hit = MERGE.includes(w) && out.find((o) => o.w === w); if (hit) hit.rest.push(rest.join(' ')); else out.push({ w, rest: [rest.join(' ')] }); });
+  return out.map((o) => (o.w + ' ' + o.rest.join(' & ')).trim());
+}
+function cookPlan(d) {
+  const jobs = cookJobs(d), bl = { a: [], m: [], b: {}, c: [], p: {} }, lines = [];
+  jobs.forEach((j) => inv(j.inv).lines.forEach((l) => {
+    if (l.p <= 0) return;
+    const base = BASE_OF(l.n), size = SIZE_OF(l.n) || 'S';
+    const add = (k, phrase) => { if (k === 'b' || k === 'p') { const key = phrase || base; bl[k][key] = bl[k][key] || { S: 0, L: 0 }; bl[k][key][size] += l.q; } else if (!bl[k].includes(phrase)) bl[k].push(phrase); };
+    if (PROTEINS.has(base)) add('p', null);
+    (COOK[base] || []).forEach(([k, phrase]) => add(k, phrase));
+  }));
+  if (!jobs.length) return { jobs, lines };
+  const join = (arr) => mergeSame(arr.slice().sort((x, y) => rank(x) - rank(y))).join(' · ');
+  lines.push({ key: 't530', time: '5:30' }, { key: 'w', text: 'Wash & set up' });
+  if (bl.a.length) lines.push({ key: 'a', text: join(bl.a) });
+  if (bl.m.length) lines.push({ key: 'm', text: join(bl.m) });
+  Object.entries(bl.b).forEach(([p, c]) => lines.push({ key: 'b:' + p, text: p + ' · ' + countText(c) }));
+  if (bl.c.length) lines.push({ key: 'c', text: join(bl.c) });
+  const prot = Object.entries(bl.p);
+  if (prot.length) { lines.push({ key: 't730', time: '7:30' }); prot.forEach(([p, c]) => lines.push({ key: 'p:' + p, text: p + ' · ' + countText(c) })); }
+  lines.push({ key: 't900', time: '9:00' }, { key: 'z', text: 'Final pack up & get ready' });
+  return { jobs, lines };
+}
+function packList(j) { // her note's format: "S + L Skinless jerk thigh"
+  const agg = [];
+  inv(j.inv).lines.forEach((l) => { if (l.p <= 0) return; const base = BASE_OF(l.n), sz = SIZE_OF(l.n); let a = agg.find((x) => x.base === base); if (!a) { a = { base, sizes: [] }; agg.push(a); } a.sizes.push(l.q > 1 ? l.q + (sz ? ' ' + sz : '') : sz); });
+  return agg.map((a) => ({ key: j.id + '|' + a.base, text: (a.sizes.filter(Boolean).join(' + ') + ' ' + (SHORT[a.base] || a.base)).trim() }));
+}
+function cookHtml(d) {
+  const { jobs, lines } = cookPlan(d); if (!jobs.length) return '';
+  const st = cookState(d), all = lines.concat(st.extra), steps = all.filter((x) => !x.time);
+  const containers = jobs.reduce((t, j) => t + inv(j.inv).lines.filter((l) => SIZE_OF(l.n)).reduce((a, l) => a + l.q, 0), 0);
+  const rows = all.map((x) => {
+    const own = x.key.startsWith('x'), rm = own ? `<button class="x" aria-label="Remove" data-a="cookrm" data-id="${d}" data-x="${esc(x.key)}">${ic('x', 16)}</button>` : '';
+    if (x.time) return `<div class="ctime"><span>${esc(x.time)}</span>${rm}</div>`;
+    if (S.editing === 'c:' + x.key) return `<div class="item"><input class="inp" id="edit-c-${kid(x.key)}" data-enter="cookedit" data-id="${d}" data-x="${esc(x.key)}" value="${esc(st.edits[x.key] || x.text)}" autocomplete="off"><button class="btn sm gold" data-a="cookedit" data-id="${d}" data-x="${esc(x.key)}">Save</button></div>`;
+    return `<div class="item ${st.done[x.key] ? 'done' : ''}">${tickBtn(!!st.done[x.key], 'cooktick', d, x.key)}<button class="txt" data-a="cookeditstart" data-id="${esc(x.key)}">${esc(st.edits[x.key] || x.text)}</button>${rm}</div>`;
+  }).join('');
+  const packs = jobs.map((j) => {
+    const items = packList(j), done = items.filter((x) => st.packed[x.key]).length;
+    return `<div class="card"><div class="row"><div class="grow"><div class="t1">${esc(client(j.client).name)}</div><div class="t3">${esc(svc(j.service).day)}${j.time ? ' ' + fmtTime(j.time) : ''} · ${done} of ${items.length} packed</div></div><button class="btn sm" data-a="open" data-id="job|${j.id}">Job</button></div>${items.map((x) => `<div class="item ${st.packed[x.key] ? 'done' : ''}">${tickBtn(!!st.packed[x.key], 'packtick', d, x.key)}<span class="txt">${esc(x.text)}</span></div>`).join('')}</div>`;
+  }).join('');
+  return `<div class="card gold" id="sec-cook"><div class="row"><span style="color:var(--gold)">${ic('knife')}</span><div class="grow"><div class="t1">Cook day · ${esc(jobs.map((j) => first(client(j.client).name)).join(' and '))}</div><div class="t3">${containers} containers · written from their invoices, change anything</div></div></div></div>
+  <div class="sec">Running order <span class="t3">${steps.filter((x) => st.done[x.key]).length} of ${steps.length} done</span></div>
+  <div class="card" style="padding:2px 14px">${rows}<input class="inp" id="cookadd-${d}" data-enter="cookadd" data-id="${d}" placeholder="Add a line, or type 10.30 for a new time" autocomplete="off" style="margin:10px 0 12px"></div>
+  <div class="sec">Pack lists</div>${packs}`;
+}
+function vCook(d) { return `<h1>Cook day</h1><p class="lede">${fmt(d)}</p>${cookHtml(d) || '<p class="empty">No batch orders to cook on this day.</p>'}`; }
+function cookLink(j) {
+  const cd = (j.days.find((x) => x.k === 'prep') || {}).d, others = cd ? cookJobs(cd).filter((x) => x.id !== j.id).length : 0;
+  return `<div class="sec" id="sec-prep">Cooking</div><div class="card"><div class="t1">Cooked ${cd ? fmt(cd) : 'on its day'}${others ? ' with ' + others + ' other order' + (others > 1 ? 's' : '') : ''}</div><div class="t3">Its dishes go into that morning’s running order, and it gets its own pack list.</div>${cd && j.inv ? `<button class="btn sm" style="margin-top:10px" data-a="open" data-id="cook|${cd}">${ic('knife', 16)} Open the cook day</button>` : ''}</div>`;
+}
+const COOK_ACT = {
+  cooktick: (d, key) => { const st = cookState(d); st.done[key] = !st.done[key]; render(); },
+  packtick: (d, key) => { const st = cookState(d); st.packed[key] = !st.packed[key]; render(); },
+  cookeditstart: (key) => { S.editing = 'c:' + key; S.refocus = 'edit-c-' + kid(key); render(); },
+  cookedit: (d, key) => {
+    const st = cookState(d), el = document.getElementById('edit-c-' + kid(key)), v = el ? el.value.trim() : '';
+    if (v) { const own = st.extra.find((x) => x.key === key); if (own) own.text = v; else st.edits[key] = v; }
+    S.editing = null; render();
+  },
+  cookrm: (d, key) => { const st = cookState(d); st.extra = st.extra.filter((x) => x.key !== key); render(); },
+};
+const COOK_ENTER = {
+  cookadd: (el) => {
+    const t = el.value.trim(); if (!t) return;
+    const st = cookState(el.dataset.id), tm = t.match(/^(\d{1,2})(?:[.:](\d{2}))?\s*(am|pm)?$/i);
+    st.extra.push(tm ? { key: 'x' + uid(), time: tm[1] + ':' + (tm[2] || '00') + (tm[3] ? tm[3].toLowerCase() : '') } : { key: 'x' + uid(), text: t });
+    S.refocus = el.id; render();
+  },
+  cookedit: (el) => COOK_ACT.cookedit(el.dataset.id, el.dataset.x),
+};
+/* ---------- sheets ---------- */
+const STEPS = [['Link your website'], ['Choose your tools'], ['An enquiry arrives'], ['Build the invoice from your menu'], ['Paid, and it’s in your Diary'], ['Set shop, prep and delivery days'], ['Shop: list, suggestions, route'], ['Cook day: the running order, written for you'], ['A regular asks to hold a date']];
+const waLink = (phone, txt) => { const d = phone.replace(/\D/g, ''); return 'https://wa.me/' + (d.startsWith('0') ? '44' + d.slice(1) : d) + '?text=' + encodeURIComponent(txt); };
+const mailLink = (email, subj, txt) => 'mailto:' + email + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(txt);
+function replyText(e, c) {
+  if (!e) return `Hi ${first(c.name)}, `;
+  const what = e.service ? svc(e.service).name : 'your enquiry';
+  const when = e.date ? ' on ' + fmt(e.date).replace(/^(\w+) (\d+) (\w+)$/, (m, a, b, cc) => ({ Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' }[a]) + ' ' + b + ' ' + MONL[MON.indexOf(cc)]) : '';
+  return `Hi ${first(c.name)}, thank you for getting in touch about ${what}${when}. I’d love to help. Could we have a quick call this week to talk through the menu and any dietary needs? I’ll send a full breakdown after.\n\nEllice, The Creatiste Catering`;
+}
+function sheet() {
+  const s = S.sheet; if (!s) return '';
+  let b = '';
+  if (s.t === 'tour') b = `<h3>Take the tour</h3><p class="t2">Your flow, one step at a time.</p><ol class="steps" style="margin:12px 0 0">${STEPS.map(([t], k) => `<li><button data-a="step" data-id="${k}"><span class="no">${k + 1}</span>${esc(t)}</button></li>`).join('')}</ol>`;
+  if (s.t === 'reply' || s.t === 'msg') {
+    const e = s.t === 'reply' ? S.enquiries.find((x) => x.id === s.id) : null, c = client(e ? e.client : s.id), txt = replyText(e, c);
+    b = `<h3>${e ? 'Reply to ' : 'Message '}${esc(first(c.name))}</h3><p class="t2">Your saved message, filled in. Change anything, then send from your phone.</p><textarea class="inp" id="replytxt" data-in="replytxt" data-phone="${esc(c.phone)}" data-email="${esc(c.email)}" style="min-height:150px">${esc(txt)}</textarea>
+    <div class="btns"><a class="btn gold" id="wa" href="${esc(waLink(c.phone, txt))}" target="_blank" rel="noreferrer">${ic('msg', 18)} WhatsApp</a><a class="btn" id="em" href="${esc(mailLink(c.email, 'The Creatiste Catering', txt))}">${ic('inbox', 18)} Email</a>${e ? `<button class="btn ghost" data-a="replied" data-id="${e.id}">Mark as replied</button>` : ''}</div><p class="note">If nothing opens: ${esc(c.phone)} · ${esc(c.email)}</p>`;
+  }
+  if (s.t === 'hold') {
+    const e = s.from ? S.enquiries.find((x) => x.id === s.from) : null;
+    b = `<h3>Hold a date</h3><p class="t2">It goes in your Diary as pencilled and sits on the client’s page until you book it.</p>
+    ${s.client ? `<p class="t1" style="margin:12px 0 0">${esc(client(s.client).name)}</p>` : `<label class="lab" for="hold-client">Client</label><select class="inp" id="hold-client">${S.clients.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select>`}
+    <label class="lab" for="hold-date">Date</label><input type="date" class="inp" id="hold-date" value="${esc(s.d || (e && e.date) || addD(TODAY, 7))}">
+    <label class="lab" for="hold-svc">Service</label><select class="inp" id="hold-svc">${SERVICES.map((x) => `<option value="${x.id}" ${x.id === ((e && e.service) || 'batch') ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+    ${on('deposits') ? `<label class="row" style="margin-top:14px;gap:10px"><input type="checkbox" id="hold-dep" checked style="width:22px;height:22px;accent-color:#BFA987"><span class="t2">Ask for the £15 deposit</span></label>` : ''}
+    <button class="btn gold wide" style="margin-top:14px" data-a="dohold" data-id="${esc(s.client || '')}" data-x="${esc(s.from || '')}">Hold this date</button>`;
+  }
+  if (s.t === 'plan') {
+    const j = job(s.id), sv = svc(j.service);
+    b = `<h3>The days</h3><p class="t2">${esc(jobLabel(j))}, ${esc(sv.day.toLowerCase())} ${fmt(j.day)}. Suggested from how ${esc(sv.name)} usually runs. Move them to suit you.</p>
+    <div class="card" style="padding:4px 14px;margin-top:10px">${j.days.slice().sort((a, x) => a.d.localeCompare(x.d)).map((x) => `<div class="item"><span class="tick" style="border-color:var(--line2);color:var(--gold)">${ic(x.k === 'shop' ? 'cart' : 'knife', 15)}</span><div class="grow"><div class="t1">${stepName(j, x)}</div><div class="t3">${fmt(x.d)}</div></div><button class="iconbtn" aria-label="A day earlier" data-a="shift" data-id="${j.id}" data-x="${x.id}|-1">${ic('back', 16)}</button><button class="iconbtn" aria-label="A day later" data-a="shift" data-id="${j.id}" data-x="${x.id}|1">${ic('chev', 16)}</button><button class="x" aria-label="Remove" data-a="rmday" data-id="${j.id}" data-x="${x.id}">${ic('x', 16)}</button></div>`).join('')}
+    <div class="item"><span class="tick" style="border-color:var(--gold);color:var(--gold)">${ic('truck', 15)}</span><div class="grow"><div class="t1">${esc(sv.day)}</div><div class="t3">${fmt(j.day)}${j.time ? ' · ' + fmtTime(j.time) : ''}</div></div></div></div>
+    <div class="btns"><button class="btn sm" data-a="addday" data-id="${j.id}" data-x="shop">${ic('plus', 16)} Shop day</button><button class="btn sm" data-a="addday" data-id="${j.id}" data-x="prep">${ic('plus', 16)} ${esc(sv.pl || 'Prep')} day</button></div>
+    <button class="btn gold wide" style="margin-top:12px" data-a="saveplan" data-id="${j.id}">Save to my Diary</button>`;
+  }
+  if (s.t === 'paid') {
+    const j = job(s.id), sv = svc(j.service);
+    b = `<div style="text-align:center;padding:4px 0"><span style="width:54px;height:54px;margin:0 auto;border-radius:50%;background:rgba(156,196,154,.16);color:var(--sage);display:grid;place-items:center">${ic('check', 26)}</span><h3 style="margin-top:12px">Paid. It’s in your Diary.</h3><p class="t2">${esc(first(client(j.client).name))} · ${esc(sv.name)} · ${fmt(j.day)}${j.time ? ' at ' + fmtTime(j.time) : ''}${on('days') && j.days.length ? '. Shop and prep days are suggested, check they suit you.' : '.'}</p></div>
+    ${on('days') ? `<button class="btn gold wide" data-a="plan" data-id="${j.id}">Set shop & prep days</button>` : ''}<button class="btn wide" style="margin-top:8px" data-a="openjob" data-id="${j.id}">Open the job</button>${on('receipts') ? `<p class="note" style="text-align:center">A receipt went to ${esc(client(j.client).email)}.</p>` : ''}`;
+  }
+  if (s.t === 'route') {
+    const j = job(s.id), shops = [...new Set(j.shop.filter((x) => !x.done).map((x) => x.s || 'Anywhere'))].filter((x) => x !== 'Anywhere'), places = shops.map((x) => SHOP_PLACE[x] || x);
+    const url = 'https://www.google.com/maps/dir/?api=1&origin=' + encodeURIComponent('Ealing, London W5') + '&destination=' + encodeURIComponent('Ealing, London W5') + (places.length ? '&waypoints=' + encodeURIComponent(places.join('|')) : '') + '&travelmode=driving';
+    b = `<h3>Your shop route</h3><p class="t2">The shops still on ${esc(first(client(j.client).name))}’s list, in list order.</p><div class="card" style="padding:4px 14px;margin-top:10px">${['From the kitchen', ...places, 'Back to the kitchen'].map((p, k, arr) => `<div class="item"><span class="tick" style="border-color:var(--gold);color:var(--gold);font-size:14px">${k === 0 || k === arr.length - 1 ? ic('sun', 14) : k}</span><div class="grow t1">${esc(p)}</div>${k > 0 && k < arr.length - 1 ? `<span class="t3">${j.shop.filter((x) => !x.done && (SHOP_PLACE[x.s] || x.s) === p).length} to buy</span>` : ''}</div>`).join('')}</div><a class="btn gold wide" href="${esc(url)}" target="_blank" rel="noreferrer">${ic('map', 18)} Open in Google Maps</a><p class="note">Your kitchen address is set once. Shop addresses come from your suppliers.</p>`;
+  }
+  if (s.t === 'new') b = `<h3>New</h3><div style="display:grid;gap:8px;margin-top:10px">${on('invoices') ? `<button class="btn wide" data-a="invnew" data-id="">${ic('coins', 18)} New invoice</button>` : ''}<button class="btn wide" data-a="holdsheet" data-id="">${ic('flag', 18)} Hold a date</button><button class="btn wide" data-a="newjot">${ic('pen', 18)} Jot something down</button></div>`;
+  if (s.t === 'jotto') {
+    const jt = S.jots.find((x) => x.id === s.id), ups = S.jobs.filter((j) => j.day >= TODAY).sort((a, x) => a.day.localeCompare(x.day));
+    b = `<h3>Add to which job?</h3><p class="t2">“${esc(jt ? jt.t : '')}” goes on its ${s.x === 'shop' ? 'shopping' : 'prep'} list.</p><div class="card" style="padding:2px 14px;margin-top:10px">${ups.map((j) => `<button class="item lb" data-a="jotmove" data-id="${j.id}"><div class="grow"><div class="t1">${esc(jobLabel(j))}</div><div class="t3">${fmt(j.day)}</div></div>${ic('chev', 16)}</button>`).join('')}</div>`;
+  }
+  return `<div class="scrim" data-a="closesheet"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><button class="x sheetx" aria-label="Close" data-a="closesheet">${ic('x', 20)}</button>${b}</div>`;
+}
+
+/* ---------- render ---------- */
+const app = document.getElementById('app');
+const TITLES = { enquiry: 'Enquiry', client: 'Client', job: 'Job', money: 'Money', invoice: 'Invoice', invedit: 'Invoice', tools: 'Your tools', site: 'Your website', orders: 'Order pages', cook: 'Cook day', mod: 'More', setup1: 'Set up', setup2: 'Set up', enquiries: 'Enquiries', diary: 'Diary', clients: 'Clients', today: 'Today', more: 'More' };
+const VIEWS = { intro: vIntro, setup1: vSetup1, setup2: vSetup2, today: vToday, enquiries: vEnquiries, enquiry: vEnquiry, diary: vDiary, clients: vClients, client: vClient, job: vJob, more: vMore, money: vMoney, invoice: vInvoice, invedit: vInvEdit, tools: vTools, site: vSite, orders: vOrders, cook: vCook, mod: vMod };
+const ribbon = () => `<div class="ribbon"><span><b>Prototype</b> · sample data</span><span class="sp"></span><button data-a="tour">Tour</button><button data-a="restart">Restart</button></div>`;
+function tabs() {
+  const n = S.enquiries.filter((e) => e.status === 'new').length;
+  return `<nav class="tabs" aria-label="Main">${[['today', 'sun', 'Today'], ['enquiries', 'inbox', 'Enquiries'], ['diary', 'cal', 'Diary'], ['clients', 'users', 'Clients'], ['more', 'more', 'More']].map(([k, i, l]) => `<button class="tab ${S.tab === k ? 'on' : ''}" data-a="tab" data-id="${k}">${ic(i, 22)}<span>${l}</span>${k === 'enquiries' && n ? `<span class="bd">${n}</span>` : ''}</button>`).join('')}</nav>`;
+}
+function render() {
+  const old = app.querySelector('.main'), key = S.view.name + (S.view.id || ''), keep = old && S._key === key ? old.scrollTop : 0;
+  const setup = ['intro', 'setup1', 'setup2'].includes(S.view.name);
+  const head = S.back.length
+    ? `<div class="top"><button class="iconbtn" data-a="back" aria-label="Back">${ic('back')}</button><h2>${esc(TITLES[S.view.name] || '')}</h2></div>`
+    : `<div class="top"><div class="brand">${FLAME()}<span><span class="w1">THE CREATISTE</span><span class="w2">command</span></span></div></div>`;
+  let main;
+  try { main = (VIEWS[S.view.name] || vToday)(S.view.id); } catch (err) { main = `<p class="empty">Something in the prototype broke here (${esc(err.message)}). Tap Restart.</p>`; }
+  const inv2 = S.view.name === 'invedit' && S.draft;
+  app.innerHTML = ribbon() + head + `<main class="main">${main}</main>` + (inv2 ? `<div class="actbar"><button class="btn" data-a="savedraft">Save draft</button><button class="btn" data-a="sendnew">Send</button><button class="btn gold" style="flex:1" data-a="paidnew">${ic('check', 18)} Mark paid</button></div>` : '') + (setup || inv2 ? '' : tabs()) + sheet();
+  const m2 = app.querySelector('.main');
+  if (S.scrollTo) { const el = document.getElementById('sec-' + S.scrollTo); m2.scrollTop = el ? el.offsetTop - 10 : 0; S.scrollTo = null; } else m2.scrollTop = keep;
+  S._key = key;
+  if (S.refocus) { const el = document.getElementById(S.refocus); if (el) { el.focus({ preventScroll: false }); } S.refocus = null; }
+  renderGuide(); save();
+}
+function guideActive() {
+  const n = S.view.name, map = { setup1: 0, setup2: 1, enquiries: 2, enquiry: 2, invedit: 3, diary: 4, client: 8 };
+  if (n === 'cook' || (n === 'today' && S.lastStep === 7)) return 7;
+  if (n === 'job') return S.sheet && S.sheet.t === 'plan' ? 5 : (S.lastStep === 7 ? 7 : 6);
+  if (n === 'invoice' && S.sheet && S.sheet.t === 'paid') return 4;
+  return map[n] ?? -1;
+}
+function renderGuide() { const gc = document.getElementById('gcount'); if (gc) gc.textContent = onCount(); const g = document.getElementById('gsteps'); if (!g) return; const a = guideActive(); g.innerHTML = STEPS.map(([t], k) => `<li><button class="${k === a ? 'on' : ''}" data-a="step" data-id="${k}"><span class="no">${k + 1}</span>${esc(t)}</button></li>`).join(''); }
+let toastT;
+function toast(t) { const b = document.getElementById('toastbox'); b.innerHTML = `<div class="toast" role="status">${esc(t)}</div>`; clearTimeout(toastT); toastT = setTimeout(() => { b.innerHTML = ''; }, 3400); }
+
+/* ---------- doing things ---------- */
+function go(name, id) { S.back.push(S.view); S.view = { name, id }; S.sheet = null; S.editing = null; render(); }
+function makeJob(cid, service, day, time, status) {
+  const s = svc(service), days = [];
+  if (day && s.shop != null) days.push({ id: uid(), k: 'shop', d: workday(addD(day, s.shop)), done: false });
+  if (day && s.prep != null) days.push({ id: uid(), k: 'prep', d: workday(addD(day, s.prep)), done: false });
+  const j = { id: uid(), client: cid, service, day, time, status, inv: null, days, shop: [], prep: [], notes: '' };
+  S.jobs.push(j); return j;
+}
+function draftFrom({ client: cid, service = 'batch', day = '', from = null, guests = 0 }) {
+  const lines = [], per = PER_GUEST[service], u = per && USED.find((x) => x.n === per);
+  if (guests > 2 && u) lines.push({ id: uid(), n: u.n, q: guests, p: u.p });
+  return { id: null, no: S.nextNo + '301126', client: cid, service, day, time: day ? svc(service).time : '', lines, notes: '', from };
+}
+function commit(status) {
+  const d = S.draft;
+  if (!d || !d.lines.length) { toast('Add at least one item first'); return null; }
+  if (!d.day && status !== 'draft') { toast('Pick the day first, so it can go in your Diary'); return null; }
+  let i = d.id ? inv(d.id) : null;
+  if (!i) { i = { id: uid(), no: d.no, job: null }; S.invoices.push(i); S.nextNo++; }
+  Object.assign(i, { client: d.client, service: d.service, day: d.day, time: d.time, notes: d.notes, status, lines: d.lines.map((l) => ({ ...l })) });
+  if (status !== 'draft') {
+    let j = i.job ? job(i.job) : null;
+    if (!j) { j = makeJob(i.client, i.service, i.day, i.time, status); j.inv = i.id; i.job = j.id; } else Object.assign(j, { client: i.client, service: i.service, day: i.day, time: i.time, status });
+    S.holds = S.holds.filter((h) => !(h.client === i.client && h.d === i.day));
+    const e = d.from && S.enquiries.find((x) => x.id === d.from); if (e) e.status = 'invoiced';
+  }
+  S.draft = null; return i;
+}
+function candidates(kind, el) {
+  if (kind === 'inv') {
+    const seen = new Set(), out = [];
+    const push = (c) => { if (!seen.has(c.n)) { seen.add(c.n); out.push(c); } };
+    if (S.linked.menu) MENU.forEach(push);
+    USED.forEach(push); S.invoices.forEach((i) => i.lines.forEach((l) => push({ n: l.n, p: l.p, src: 'Used before' })));
+    return out;
+  }
+  const j = job(el.dataset.id); if (!j) return [];
+  if (kind === 'shop') { const have = new Set(j.shop.map((x) => x.n.toLowerCase())); return shopSugs(j).concat(BOUGHT.filter(([n]) => !have.has(n.toLowerCase())).map(([n, s]) => ({ n, s, src: 'Bought before' }))); }
+  return prepSugs(j);
+}
+function matches(kind, el) {
+  let q = el.value.trim().toLowerCase().replace(/\s*\u00a3?\d+(\.\d+)?$/, ''); if (!q) return [];
+  let size = '';
+  const sz = kind === 'inv' && q.match(/^(s|l|small|large)\s+(.+)$/);
+  if (sz) { size = sz[1][0]; q = sz[2]; }
+  const words = q.split(/\s+/);
+  return candidates(kind, el).filter((c) => words.every((w) => c.n.toLowerCase().includes(w)) && (!size || (size === 's' ? / (32oz|17oz)/.test(c.n) : / (58oz|23oz)/.test(c.n)))).sort((a, b) => b.n.toLowerCase().startsWith(q) - a.n.toLowerCase().startsWith(q)).slice(0, 6);
+}
+function acUpdate(el) {
+  const kind = el.dataset.ac, box = document.getElementById('ac-' + kind); if (!box) return;
+  const m = matches(kind, el); S._ac = { kind, m, el: el.id };
+  box.innerHTML = m.map((c, k) => `<button data-a="acpick" data-id="${k}" data-x="${kind}"><span class="nm">${esc(c.n)}</span>${c.p != null ? `<span class="pr">${money(c.p)}</span>` : c.s ? `<span class="pr">${esc(c.s)}</span>` : ''}<span class="src">${esc(c.src)}</span></button>`).join('');
+}
+function guessShop(n) { const l = n.toLowerCase(); const hit = Object.values(ING).flat().concat(BOUGHT).find(([x]) => x.toLowerCase().includes(l) || l.includes(x.toLowerCase().split(/[ ,]/)[0])); return hit ? hit[1] : 'Anywhere'; }
+function addItem(kind, c, inputId) {
+  if (kind === 'inv') S.draft.lines.push({ id: uid(), n: c.n, q: 1, p: c.p ?? 0 });
+  else { const j = job(document.getElementById(inputId).dataset.id); if (kind === 'shop') j.shop.push({ id: uid(), n: c.n, s: c.s || guessShop(c.n), done: false }); else j.prep.push({ id: uid(), n: c.n, done: false }); }
+  S.refocus = inputId; render();
+}
+const ACT = {
+  go: (id) => go(id),
+  skip: () => { S.setupDone = true; S.tab = 'today'; S.back = []; S.view = { name: 'today' }; render(); },
+  finish: () => { ACT.skip(); toast('Your Command is ready. ' + onCount() + ' tools on.'); },
+  readsite: () => { S.read = true; render(); },
+  link: (k) => { S.linked[k] = !S.linked[k]; render(); toast(SITE.find((f) => f.k === k).n + (S.linked[k] ? ' linked' : ' unlinked')); },
+  mod: (k) => { const m = MODS.find((x) => x.k === k); if (m.core) { toast(m.n + ' is always on'); return; } S.on[k] = !S.on[k]; S.preset = null; if (S.view.name === 'mod' && !S.on[k]) { S.view = S.back.pop() || { name: 'more' }; } render(); toast(m.n + (S.on[k] ? ' switched on' : ' switched off')); },
+  preset: (i) => { const [, ks] = PRESETS[Number(i)]; MODS.forEach((m) => { S.on[m.k] = !!m.core || ks.includes(m.k); }); S.preset = Number(i); render(); },
+  tour: () => { S.sheet = { t: 'tour' }; render(); },
+  restart: () => { try { localStorage.removeItem('cc-proto-3'); } catch (e) { /* fine */ } S = seed(); render(); },
+  step: (k) => {
+    k = Number(k); S.lastStep = k; S.sheet = null; S.editing = null; const app2 = () => { S.setupDone = true; };
+    if (k === 0) { S.back = []; S.view = { name: 'setup1' }; }
+    else if (k === 1) { S.back = []; S.read = true; S.view = { name: 'setup2' }; }
+    else if (k === 2) { app2(); S.tab = 'enquiries'; S.back = [{ name: 'enquiries' }]; S.view = { name: 'enquiry', id: 'e1' }; }
+    else if (k === 3) { app2(); S.tab = 'enquiries'; const e = S.enquiries.find((x) => x.id === 'e1'); S.draft = draftFrom({ client: 'amara', service: 'bar', day: e.date, from: 'e1', guests: e.guests }); S.back = [{ name: 'enquiries' }, { name: 'enquiry', id: 'e1' }]; S.view = { name: 'invedit' }; }
+    else if (k === 4) { app2(); S.tab = 'diary'; S.back = []; S.month = '2026-12'; S.selDay = '2026-12-01'; S.view = { name: 'diary' }; }
+    else if (k === 5) { app2(); S.tab = 'diary'; S.back = [{ name: 'diary' }]; S.view = { name: 'job', id: 'j1' }; S.sheet = { t: 'plan', id: 'j1' }; }
+    else if (k === 6) { app2(); S.tab = 'today'; S.back = [{ name: 'today' }]; S.view = { name: 'job', id: 'j1' }; S.scrollTo = 'shop'; }
+    else if (k === 7) { app2(); S.tab = 'today'; S.back = []; S.view = { name: 'today' }; S.scrollTo = 'cook'; }
+    else if (k === 8) { app2(); S.tab = 'clients'; S.back = [{ name: 'clients' }]; S.view = { name: 'client', id: 'priya' }; }
+    render();
+  },
+  closesheet: () => { S.sheet = null; render(); },
+  tab: (k) => { S.tab = k; S.back = []; S.view = { name: k }; S.sheet = null; S.editing = null; render(); },
+  back: () => { S.view = S.back.pop() || { name: S.tab || 'today' }; S.sheet = null; S.editing = null; render(); },
+  open: (spec) => { const [n, id, sec] = spec.split('|'); if (sec) S.scrollTo = sec; go(n, id); },
+  openjob: (id) => { S.sheet = null; go('job', id); },
+  day: (d) => { S.selDay = d; render(); },
+  month: (n) => { let [y, m] = S.month.split('-').map(Number); m += Number(n); if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } S.month = `${y}-${String(m).padStart(2, '0')}`; render(); },
+  stepdone: (jid, sid) => { const x = job(jid).days.find((y) => y.id === sid); x.done = !x.done; render(); if (x.done) toast((x.k === 'shop' ? 'Shopping' : stepName(job(jid), x)) + ' done for ' + first(client(job(jid).client).name)); },
+  tick: (jid, spec) => { const [l, id] = spec.split('|'), x = job(jid)[l].find((y) => y.id === id); x.done = !x.done; render(); },
+  edititem: (id) => { S.editing = id; S.refocus = 'edit-' + id; render(); },
+  saveedit: (jid, spec) => { const [l, id] = spec.split('|'), el = document.getElementById('edit-' + id), x = job(jid)[l].find((y) => y.id === id); if (el && el.value.trim()) x.n = el.value.trim(); S.editing = null; render(); },
+  rmitem: (jid, spec) => { const [l, id] = spec.split('|'); job(jid)[l] = job(jid)[l].filter((y) => y.id !== id); render(); },
+  addsug: (jid, spec) => { const [l, k] = spec.split('|'), j = job(jid), c = (l === 'shop' ? shopSugs(j) : prepSugs(j))[Number(k)]; if (c) { if (l === 'shop') j.shop.push({ id: uid(), n: c.n, s: c.s, done: false }); else j.prep.push({ id: uid(), n: c.n, done: false }); } render(); },
+  acpick: (k) => { const a = S._ac; if (!a) return; const c = a.m[Number(k)]; if (c) addItem(a.kind, c, a.el); },
+  route: (jid) => { S.sheet = { t: 'route', id: jid }; render(); },
+  plan: (jid) => { S.sheet = { t: 'plan', id: jid }; render(); },
+  saveplan: () => { S.sheet = null; render(); toast('Saved. Shop and prep days are in your Diary.'); },
+  shift: (jid, spec) => {
+    const [id, n] = spec.split('|'), j = job(jid), x = j.days.find((y) => y.id === id); let nd = addD(x.d, Number(n)); if (dow(nd) === 0) nd = addD(nd, Number(n));
+    if (nd > j.day) { toast('It has to be before the ' + svc(j.service).day.toLowerCase() + ' day'); return; } x.d = nd; render();
+  },
+  rmday: (jid, id) => { const j = job(jid); j.days = j.days.filter((y) => y.id !== id); render(); },
+  addday: (jid, k) => { const j = job(jid), earliest = j.days.map((y) => y.d).sort()[0] || j.day; j.days.push({ id: uid(), k, d: workday(addD(earliest, -1)), done: false }); render(); },
+  jotdel: (id) => { S.jots = S.jots.filter((x) => x.id !== id); render(); },
+  jotto: (id, l) => { S.sheet = { t: 'jotto', id, x: l }; render(); },
+  jotmove: (jid) => { const s = S.sheet, jt = S.jots.find((x) => x.id === s.id), j = job(jid); if (!jt) return; if (s.x === 'shop') j.shop.push({ id: uid(), n: jt.t, s: guessShop(jt.t), done: false }); else j.prep.push({ id: uid(), n: jt.t, done: false }); S.jots = S.jots.filter((x) => x.id !== jt.id); S.sheet = null; render(); toast('Added to ' + first(client(j.client).name) + '’s ' + (s.x === 'shop' ? 'shopping' : 'prep') + ' list'); },
+  newjot: () => { S.sheet = null; S.tab = 'today'; S.back = []; S.view = { name: 'today' }; S.refocus = 'jot'; render(); },
+  new: () => { S.sheet = { t: 'new' }; render(); },
+  reply: (id) => { S.sheet = { t: 'reply', id }; render(); },
+  msg: (id) => { S.sheet = { t: 'msg', id }; render(); },
+  replied: (id) => { const e = S.enquiries.find((x) => x.id === id); if (e.status === 'new') e.status = 'replied'; S.sheet = null; render(); toast('Marked as replied'); },
+  holdsheet: (cid, x) => { const [kind, v] = (x || '').split('|'); S.sheet = { t: 'hold', client: cid || (kind !== 'day' && x ? S.enquiries.find((e) => e.id === x)?.client : '') || '', from: kind === 'day' ? '' : x || '', d: kind === 'day' ? v : '' }; render(); },
+  dohold: (cid, from) => {
+    const c = cid || document.getElementById('hold-client').value, d = document.getElementById('hold-date').value, sv = document.getElementById('hold-svc').value, dep = !!(document.getElementById('hold-dep') || {}).checked;
+    if (!d) { toast('Pick a date'); return; }
+    S.holds.push({ id: uid(), client: c, d, service: sv, deposit: dep, from }); const e = from && S.enquiries.find((x) => x.id === from); if (e) e.status = 'holding';
+    S.sheet = null; render(); toast(fmt(d) + ' held for ' + first(client(c).name) + ', pencilled in your Diary');
+  },
+  accept: (rid, d) => { const r = S.requests.find((x) => x.id === rid); r.dates.find((x) => x.d === d).st = 'held'; S.holds.push({ id: uid(), client: r.client, d, service: r.service, deposit: on('deposits'), from: '' }); render(); toast(fmt(d) + ' held for ' + first(client(r.client).name) + (on('deposits') ? '. We’ve emailed her the deposit details.' : '.')); },
+  decline: (rid, d) => { const r = S.requests.find((x) => x.id === rid); r.dates.find((x) => x.d === d).st = 'declined'; render(); toast('We’ll let ' + first(client(r.client).name) + ' know ' + fmt(d) + ' doesn’t work'); },
+  deposit: (hid) => { const h = S.holds.find((x) => x.id === hid); S.holds = S.holds.filter((x) => x.id !== hid); makeJob(h.client, h.service, h.d, svc(h.service).time, 'booked'); render(); toast('Deposit in. ' + first(client(h.client).name) + ' is booked for ' + fmt(h.d) + '.'); },
+  confirmhold: (hid) => ACT.deposit(hid),
+  release: (hid) => { const h = S.holds.find((x) => x.id === hid); S.holds = S.holds.filter((x) => x.id !== hid); render(); toast(fmt(h.d) + ' released'); },
+  invfrom: (eid) => { const e = S.enquiries.find((x) => x.id === eid); S.draft = draftFrom({ client: e.client, service: e.service || 'batch', day: e.date, from: e.id, guests: e.guests }); go('invedit'); },
+  invnew: (cid) => { S.draft = draftFrom({ client: cid || S.clients[0].id }); S.sheet = null; go('invedit'); },
+  invday: (d) => { S.draft = draftFrom({ client: S.clients[0].id, day: d }); go('invedit'); },
+  invjob: (jid) => { const j = job(jid); S.draft = draftFrom({ client: j.client, service: j.service, day: j.day }); S.draft.time = j.time; S.draft.forJob = jid; go('invedit'); },
+  invedit: (iid) => { const i = inv(iid); S.draft = { id: i.id, no: i.no, client: i.client, service: i.service, day: i.day, time: i.time, notes: i.notes || '', lines: i.lines.map((l) => ({ ...l })), from: null }; go('invedit'); },
+  bookin: (eid) => { const e = S.enquiries.find((x) => x.id === eid); const j = makeJob(e.client, e.service || 'batch', e.date, svc(e.service).time, 'booked'); e.status = 'invoiced'; go('job', j.id); toast('Booked in and in your Diary'); },
+  close: (eid) => { if (S.confirmClose === eid) { S.enquiries.find((x) => x.id === eid).status = 'closed'; S.confirmClose = null; ACT.back(); toast('Closed'); } else { S.confirmClose = eid; render(); } },
+  qty: (lid, n) => { const l = S.draft.lines.find((x) => x.id === lid); l.q = Math.max(1, l.q + Number(n)); render(); },
+  rmline: (lid) => { S.draft.lines = S.draft.lines.filter((x) => x.id !== lid); render(); },
+  deduct: () => { S.draft.lines.push({ id: uid(), n: 'Date-hold deposit already paid', q: 1, p: -15 }); render(); },
+  savedraft: () => { const i = commit('draft'); if (!i) return; S.view = { name: 'invoice', id: i.id }; render(); toast('Draft saved'); },
+  sendnew: () => { const fj = S.draft && S.draft.forJob; const i = commit('sent'); if (!i) return; linkJob(i, fj); S.view = { name: 'invoice', id: i.id }; render(); toast('Sent to ' + client(i.client).email + '. Pencilled in your Diary for ' + fmt(i.day) + '.'); },
+  paidnew: () => { const fj = S.draft && S.draft.forJob; const i = commit('paid'); if (!i) return; linkJob(i, fj); S.view = { name: 'invoice', id: i.id }; S.sheet = { t: 'paid', id: i.job }; render(); },
+  send: (iid) => { const i = inv(iid); S.draft = { id: i.id, no: i.no, client: i.client, service: i.service, day: i.day, time: i.time, lines: i.lines, notes: i.notes }; if (!commit('sent')) return; render(); toast('Sent to ' + client(i.client).email); },
+  paid: (iid) => { const i = inv(iid); S.draft = { id: i.id, no: i.no, client: i.client, service: i.service, day: i.day, time: i.time, lines: i.lines, notes: i.notes }; if (!commit('paid')) return; S.sheet = { t: 'paid', id: i.job }; render(); },
+  receipt: (iid) => toast('Receipt emailed to ' + client(inv(iid).client).email),
+  reread: () => toast('Read again: ' + DISH_COUNT + ' dishes, 8 services, nothing new'),
+  toastit: (t) => toast(t),
+};
+function linkJob(i, forJob) { // an invoice made from an existing job adopts it instead of making a second one
+  if (!forJob) return; const fj = job(forJob), made = job(i.job); if (!fj || fj === made) return;
+  S.jobs = S.jobs.filter((x) => x !== made); Object.assign(fj, { inv: i.id, status: i.status }); i.job = fj.id;
+}
+Object.assign(ACT, COOK_ACT);
+const IN = {
+  filter: (el) => { S.filter = el.value; const b = document.getElementById('clientlist'); if (b) b.innerHTML = clientRows(S.filter); },
+  notes: (el) => { const j = job(el.dataset.id); if (j) { j.notes = el.value; save(); } },
+  draft: (el) => { if (!S.draft) return; S.draft[el.dataset.f] = el.value; if (el.dataset.f === 'service') { if (S.draft.day && !S.draft.time) S.draft.time = svc(el.value).time; render(); } else save(); },
+  replytxt: (el) => { const wa = document.getElementById('wa'), em = document.getElementById('em'); if (wa) wa.href = waLink(el.dataset.phone, el.value); if (em) em.href = mailLink(el.dataset.email, 'The Creatiste Catering', el.value); },
+};
+const ENTER = {
+  jot: (el) => { const t = el.value.trim(); if (!t) return; S.jots.unshift({ id: uid(), t }); S.refocus = 'jot'; render(); },
+  acadd: (el) => {
+    const kind = el.dataset.ac, raw = el.value.trim(); if (!raw) return;
+    const m = matches(kind, el), price = raw.match(/\s£?(\d+(?:\.\d{1,2})?)$/);
+    if (kind === 'inv' && price) { addItem('inv', { n: raw.slice(0, price.index).trim(), p: Number(price[1]) }, el.id); return; }
+    addItem(kind, m[0] || { n: raw, p: 0 }, el.id);
+  },
+  saveedit: (el) => ACT.saveedit(el.dataset.id, el.dataset.x),
+  mise: (el) => { if (!el.value.trim()) return; el.value = ''; toast('Mise would sort that for you. In the prototype it just listens.'); },
+};
+Object.assign(ENTER, COOK_ENTER);
+document.addEventListener('click', (e) => { const el = e.target.closest('[data-a]'); if (!el) return; const f = ACT[el.dataset.a]; if (f) { e.preventDefault(); f(el.dataset.id, el.dataset.x, el); } });
+document.addEventListener('input', (e) => { const el = e.target; if (!el.dataset) return; if (el.dataset.ac) acUpdate(el); if (el.dataset.in && IN[el.dataset.in]) IN[el.dataset.in](el); });
+document.addEventListener('keydown', (e) => { const el = e.target; if (e.key === 'Enter' && el.dataset && el.dataset.enter && ENTER[el.dataset.enter]) { e.preventDefault(); ENTER[el.dataset.enter](el); } if (e.key === 'Escape' && S.sheet) ACT.closesheet(); });
+if (!S.tab) S.tab = 'today';
+render();
+}
+</script>

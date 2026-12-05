@@ -37,6 +37,9 @@ def enriched_user(db: Session, user: User) -> dict:
     data["contact_template"] = owner.contact_template or ""   # business-level contact defaults
     data["contact_channel"] = owner.contact_channel or "both"
     data["ai_enabled"] = bool(config.ANTHROPIC_API_KEY)  # so the UI hides Mise when it's off
+    # The new Command: the business's chosen tools and whether it runs the new or the classic screens (staff follow the owner).
+    from .nextapp import public_modules
+    data["modules"] = public_modules(owner)
     return data
 
 
@@ -199,6 +202,10 @@ def update_me(payload: dict = Body(...), db: Session = Depends(get_db), user: Us
     # Menu items tucked away under "More tools" (a fresh list, so the JSON change is saved).
     if isinstance(payload.get("nav_hidden"), list):
         user.nav_hidden = [str(k).strip()[:60] for k in payload["nav_hidden"] if str(k).strip().startswith("/app")][:60]
+    # The new Command's tools and switch (the owner decides for the whole business; a fresh dict so the JSON change saves).
+    if isinstance(payload.get("modules"), dict) and user.role != "staff":
+        from .nextapp import clean_modules
+        user.modules = clean_modules(payload["modules"], user.modules)
     # Changing the logo on a live public listing sends it back for re-approval.
     if user.feature_publicly and user.feature_status == "approved" and user.avatar_url != old_avatar:
         user.feature_status = "pending"

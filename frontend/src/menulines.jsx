@@ -12,12 +12,15 @@ const itemLabel = (m) => [m.course, m.name].filter(Boolean).join(' | ') || m.nam
 function dishEntries(group, m) {
   const base = itemLabel(m)
   if (Array.isArray(m.sizes) && m.sizes.length > 0) {
+    // sizeIdx / sizeCount let the invoice type-ahead read "s ..." as the first size and "l ..." as the last.
     return m.sizes
-      .filter((s) => Number(s.price) > 0)
-      .map((s) => ({
+      .map((s, idx) => ({ s, idx }))
+      .filter(({ s }) => Number(s.price) > 0)
+      .map(({ s, idx }) => ({
         group, price: Number(s.price),
         label: s.label ? `${base} (${s.label})` : base,
         course: m.course || '', name: m.name || '',
+        sizeIdx: idx, sizeCount: m.sizes.length,
       }))
   }
   if (Number(m.price) > 0) return [{ group, label: base, price: Number(m.price), course: m.course || '', name: m.name || '' }]
@@ -36,7 +39,8 @@ export async function fetchMenuItems(bookingId) {
   }
   try {
     const menus = await api.get('/menus')
-    ;(menus || []).forEach((menu) => {
+    // A website price list switched off under More → Your website isn't offered (other menus behave as before).
+    ;(menus || []).filter((menu) => !(menu.active === false && menu.menu_type === 'From your website')).forEach((menu) => {
       (menu.courses || []).forEach((c) => out.push(...dishEntries(menu.title || 'Saved menu', c)))
     })
   } catch { /* no menus — ignore */ }

@@ -126,7 +126,428 @@ All built + verified this wave (branch `claude/optimistic-meitner-yqvl2l`) — *
 25. ✅ **Tasks: phone notification before a task times out** — full **Web Push**, *inert until VAPID keys are set*
     (house pattern). See the wave notes below for the env vars + the iOS "add to Home Screen" caveat.
 
-## Latest session (2026-10-24, twenty-eighth wave — THE CREATISTE CATERING public website, v1 built)
+### Fourth batch (2026-11-30) — THE REDESIGN BRIEF (supersedes piecemeal fixes)
+26. ✅ **Rebuild Command as a modular, site-linked platform** — **BUILT on 3 Dec 2026 as "the new Command", a switchable
+    version on the same data, and MERGED to `main` the same day on her word ("Merge")**. See the 3 Dec
+    session below. (Her 2 Dec reply asked for changes to the classic UI first, items 27–31; on 3 Dec she made clear the
+    "new version" she meant is the prototype itself.)
+
+### Sixth batch (2026-12-03) — "I meant the version you showed me… where I can select my features and everything is new"
+33. ✅ **The new Command built** (the 30 Nov prototype for real, switchable, same data): setup (link website → choose tools), Today with
+    cook day + jot pad, Enquiries inbox, Diary, Clients with date requests, one Job page, cook day, Money, More, Your tools, Your website.
+    Verified and **merged to `main` on 3 Dec 2026 ("Merge")**. See the 3 Dec session.
+
+### Seventh batch (2026-12-03, after the merge) — from her first use of the new Job page
+Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 3 Dec 2026 ("Merge all changes")**. See the follow-on under the 3 Dec session.
+34. ✅ **"I need to be able to amend the shop when putting ingredients in"**: a shop button beside the add box (sticky, "Usual shop" by
+    default) + tap any item to change its name, how much and its shop (chips + "New shop"); "2kg rice" fills the quantity.
+35. ✅ **"One overall shop / prep list if the days are the same for different bookings… instead of switching between pages when out and
+    about"**: the day's lists page (`/app/day/<date>`): one shopping list + one prep list for every job shopping/prepping that day, the same
+    thing for two jobs = one line, one route, works with no signal.
+
+### Eighth batch (2026-12-03, evening) — "It's not letting me click to make a list for Patricia. I've selected the cook and prep day in the invoice and isn't reflecting here"
+Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 3 Dec 2026 ("Merge")**. See the second follow-on under the 3 Dec session.
+36. ✅ **An invoice's picked days always reach the Diary, or the invoice says why**: no client = a yellow note + "+ Add a new client" in the
+    Client box; after saving, "In your Diary: Event Mon 7 Dec · Prep Sat 5 Dec · Cook Sun 6 Dec" (or what's missing); two invoices on one job
+    and days picked weeks ahead both work now; a day of your own like "Cook" gets a List button with the job's prep list.
+
+### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
+All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
+27. ✅ **Per-invoice shop / prep / cook days** ("my cook days, shop days etc always change"): defaults from Your services, any day per invoice, straight into the Diary + phone.
+28. ✅ **Type-ahead on invoice lines** (past lines with last price, menus incl. sizes, packages, charges; "s"/"l" = small/large size; "£45" typed on the end).
+29. ✅ **Diary colour code** (paid / not paid yet / pre-orders / shop / prep / cook & other / date requests / to-dos / blocked).
+30. ✅ **Colours mirrored on iPhone**: one coloured calendar per colour + a one-tap iPhone profile that adds them all.
+31. ✅ **× on every search box** (clears in one tap; Escape too). Existing invoices proven untouched (drill below).
+32. ✅ **A reference of the platform as it is live today** ("keep a sample version of my current platform… in case there's anything I've
+    missed"): every screen photographed + described, with a Keep mark per screen. See the follow-on under the 2 Dec session.
+
+## Latest session (2026-12-03 — THE NEW COMMAND: the approved prototype built for real, switchable, same data)
+- **Her words:** after the 2 Dec merge she kept saying "Still old", then: "But I meant to have the version you showed me in a sample
+  version. Where I can select my features etc and everything is new." = she expected the 30 Nov redesign prototype (link your website →
+  choose your tools → five places → one Job page → cook day), not the classic screens with the 2 Dec additions. **Built today**, as a
+  version she switches to (and back) with all her real data. Her Keep marks on the reference artifact were read first: none set.
+- **Switch:** additive **`users.modules` JSON** (NULL = classic, every account until its owner opts in): `{mode: new|classic, on: [tool
+  keys], preset, setup_done, site: {url, read, linked}}`. In the model + the single `users` key of `ensure_columns`; `PUT /auth/me`
+  `{modules}` (owner only, cleaned by `nextapp.clean_modules`: unknown keys dropped, core places never stored); `enriched_user` overlays
+  `modules` from the owner (staff follow). Frontend: `App.jsx AppFrame` renders `next/Shell.jsx` or the classic `AppShell`; `ByMode`
+  swaps route elements (index → `next/Today`, clients → `next/Clients`, diary → `next/Diary`, money → `next/Money`; in new mode
+  `/app/calendar?job=` → `/app/job/:id`, `?tab=services|phone` → `/app/services|phone`, `/app/bookings` → Enquiries, `/app/bookings/:id` →
+  the Job page). **Way in:** a gold "Try the new Command" card on the classic Today, **shown on the platform owner's account only**
+  (`role admin`; to offer it to every chef, drop that check in `pages/Today.jsx NewCommandCard`) → **`/setup`** (full screen: intro → 1 ·
+  Link your website → 2 · Choose your tools → Open my Command). Back: More → Your tools → "Go back to the classic Command"; the classic card
+  then reads "Switch back to the new Command" (one tap, no setup again).
+- **Tools (`frontend/src/next/modules.js`, keys mirrored in `nextapp.CORE/TOOLS`):** 4 always on (Today, Enquiries, Diary, Clients) + 28
+  switchable in 4 groups (Get booked / Get paid / Get ready / Run the business), incl. Paid & booked, To-dos and Menus beyond the prototype's
+  list. `toolOn(user, k)` gates nav, More, Today cards, Job sections, Diary steps; plan-locked and owner-only tools respect the plan/staff.
+  Presets: **The Creatiste Catering (her account only)**, Private chef, Caterer, Meal prep, Bakery & cakes, Pop-ups. `toolPages()` = one
+  entry per page (invoices → "Money"; phone calendar + notifications → one "Phone & notifications").
+- **Backend `routers/nextapp.py` (prefix `/api/next`):** `enquiries` (website enquiries = bookings whose notes carry "received via the
+  public enquiry form", plus enquiry-status bookings and any with `enquiry_state`; `parse_enquiry` reads back the lane, service, budget, the
+  customer's own message and every "Key: value" answer the catering site puts in the notes), `PATCH enquiries/{id}` {state: new|replied|
+  invoiced|booked|closed} (closed = "Not for us" → cancelled, reopen restores), `POST enquiries/{id}/hold` and `POST holds` (Hold a date:
+  without a deposit → `quoted` = pencilled; with one → `date_hold` + `awaiting_deposit` + confirmed, exactly like an accepted website
+  request, and `email:true` sends `holds.confirm_emails`), `today` (snapshot + new enquiries, requests, deposits owed, owed invoices, cook
+  summary, jots, ticks), `diary?from&to` (calendar_days + ticks + cook days + requests), `clients`, `clients/{id}` (requests, held dates
+  incl. lapsed, jobs with pay state, invoices, enquiries), `jobs/{id}` (job_detail + menu lines from the invoice + its shopping list + page),
+  `PATCH jobs/{id}/page` {prep, memo, ticks}, `POST jobs/{id}/tick`, `jobs/{id}/suggest` (shop: ingredients of recipes whose title
+  matches a dish on the invoice, "bought before" from past lists with their shop, the price book with its supplier; prep: earlier jobs of the
+  same service, then "Every job" defaults), `cook/{day}` GET/PUT, `cook-days`, `money`, `site`, `POST site/read`, `POST site/menu`,
+  `upcoming-jobs`, `badges`. New additive **`bookings.enquiry_state`** (single `bookings` key) and new tables **`jots`** (crud at
+  `/api/jots`), **`job_pages`** (prep list, memo, ticks per job: kept OUT of `job_plan` so the jobs engine is untouched), **`cook_days`**
+  (ticks/edits/extra lines/packed per day); all three in the admin purge cascade. Step tick key = `"<kind>|<step name>|<day>"`; a batch
+  (category `delivered`) job's prep step reads **"Cook"** on Today/Diary/Job (display only, key unchanged).
+- **Cook day:** jobs of category `delivered`, status confirmed+, whose prep/Cook session is that day (no step → the job day).
+  `frontend/src/next/cookplan.js` writes the running order from the invoices (her V2 note's stages: 5:30 wash & set up, starches/roasting,
+  mac & veg, bases counted, mince & seafood merged "Cook mince & prawns", 7:30 proteins counted "1 small + 1 large", 9:00 pack up; a table
+  for her dishes + keyword fallback) and pack lists in her S/L shorthand ("S + L Skinless jerk thigh", "S Mac"). Ticks, edits, added lines
+  and "10.30" times are saved per day. It sits at the top of Today on a cook day; Diary marks cook days with a knife.
+- **Your website:** her site (`OWNER_SITE` thecreatistecatering.com, owner account only) is "read" into ONE saved Menu (`menu_type` "From
+  your website", 37 dishes with 32/58oz and 17/23oz foil-pack sizes) from **`OWNER_SITE_MENU` in nextapp.py: KEEP IT IN STEP with
+  `BATCHFULLY_LIST` in `site/src/content/site.js`** (Read again refreshes it). Other chefs paste a price list (one dish a line, "£9 / £15" =
+  two sizes, a line with no price = a heading). The 2 Dec invoice type-ahead already suggests saved menus with sizes, so linking makes the
+  price list suggest as she types; the menu switch sets it inactive and `menulines.fetchMenuItems` skips ONLY that inactive website menu.
+  The other five parts are real connections shown with live counts (enquiries, services, requestable services, order pages, reviews).
+  Reading any website's menu by itself is NOT built (said on the page).
+- **Screens (`frontend/src/next/`):** `kit.jsx` (the prototype's look on the theme tokens: H1/Box/TapBox/Item/Tick/Switch/Chip/Tag/Btn/Sheet,
+  date helpers), `Shell.jsx` (phone: brand on the five places, back arrow + title elsewhere, 5 tabs with the enquiries badge; laptop: side
+  column with the switched-on tools), `Setup`, `Today` (+ `EntryRow`, jot pad with "send to a job's shopping/prep list"), `Enquiries`
+  (+ detail), `Diary` (month grid, colour chips naming the client, ColourKey/BlockModal reused from Calendar.jsx, now exported), `Clients`
+  (+ client page: Accept / Can't do it / Deposit in / Put back each SHOW THE EMAIL FIRST via the holds preview endpoints), `Job`, `Cook`,
+  `Money`, `More`, `Tools`, `Website`, `sheets.jsx` (Hold a date, Reply/Message with the saved template → WhatsApp/email). **The invoice
+  editor is the classic `InvoiceEditorModal`, reused everywhere (all her invoice features kept).** Services and Phone & notifications reuse
+  the Calendar's `ServicesTab`/`PhoneTab` (exported) at `/app/services` and `/app/phone`.
+- **FAQ (rule #3):** Support: what the new Command is + switching, Your tools, where enquiries land, the Job page, the cook day, the jot pad.
+  Public `/faq`: "Can I choose which tools I see?".
+- **Verified:** backend `scratchpad/test_next.py` **51/51**; 2 Dec suite `test_days.py` **56/56**; invoice-safety drill (`drill_make.py` on an
+  origin/main worktree = today's live code, then `drill_check2.py`, the drill compared like-with-like) gives the SAME 16/17 as the live code
+  on its own copy (the one difference is live behaviour: re-syncing writes calendar days back onto an invoice); upgrade drill **22/22**
+  (columns + tables added, every account still classic, every /api/next and classic endpoint 200 on old data, every booking opens as a Job
+  page); browser `scratchpad/next_e2e.js` (`next_run.sh` reseeds with `next_seed.py`) **76/76** desktop 1280 + phone 390, zero page errors:
+  setup → tools → new Today (cook panel, running order, ticks, jot moves to a job), Enquiries (message/answers, reply → wa.me, hold with
+  deposit, build invoice prefilled), Diary (chips, key, day panel, cook day), cook page (timed blocks, merged steps, pack lists, saved
+  ticks/lines), Job (suggestions from recipe + price book + bought before, grouped by shop, route → Maps with the supplier address, prep,
+  notes kept, a moved day shows), Clients (badges, accept → email shown → held with deposit owed → deposit in), Money, More, tools off
+  removes the job's shopping section, old links redirect, classic and back, phone: no sideways scroll on 12 pages, 5 tabs + badge, back
+  arrow; another chef stays classic with no card. Light theme checked by screenshot.
+- **For Ellice:** after the merge (her word), Today shows "Try the new Command": tap it, link the website, keep or change the tools, Open my
+  Command. On the phone, if the old page still shows: close the app fully and open it again (twice), see the 2 Dec cache note.
+  One setting to change once: Batchfully Made's Prep step → the delivery day (her cook morning), under More → Your services.
+- **MERGED to `main` on 3 Dec 2026 ("Merge")**, a fast-forward of the branch (main had not moved since 659d68e). Pre-merge: `npm run build`
+  clean, the backend loads, the drills above (existing invoices as the live code leaves them, upgrade drill 22/22) and the e2e 76/76.
+- **Not built yet / next:** reading any website's menu automatically; tools don't change the public website (switching "Date requests" off
+  only hides them in Command); no FAB "new" button; the classic Bookings list/BookingDetail tabs (Orders, Packing, Designs per booking) are not
+  in the Job page yet (Packing lists and others open from More).
+- **No version bump** (standing rule).
+
+### Follow-on (same 3 Dec session, after the merge — pick the shop as you add, amend the shop, ONE shopping & prep list per day)
+- **Her words** (with a screenshot of the Job page's shopping list, an item open in the old name-only edit box): "i need to be able to amend
+  the shop when putting ingredients in" and "i would need one overall shop / prep list etc if the days are the same for different bookings.
+  instead of me switching between one page and other when out and about".
+- **Shared list code `frontend/src/next/lists.jsx`** (used by the Job page AND the new day page): `ShopList` (add box + **shop button**
+  `[data-shop-pill]` → `ShopPicker` sheet: Usual shop / each shop / Anywhere / a new shop; sticky until changed; each shop heading has
+  "+ Add" that sets it; `parseQty` turns a leading "2kg rice" / "3 tins tomatoes" / "2x limes" into qty + unit (a plain "2 limes" stays a
+  name); suggestion chips; **tap a line → `ItemSheet`**: name, how much (one row per list it's on), shop chips + "New shop", Save / "Take it
+  off the list"), `PrepList` + `PrepSheet`, `RouteSheet` (moved from Job.jsx, `label` prop), `Suggest` (moved), `joinNames`.
+  **Merging:** `shopRows(sources)` = groups by shop (case-insensitive, first spelling shown, Anywhere last), one row per normalised name with
+  a copy per list; `qtyText` adds the amounts when every copy has a number in the same unit ("3 kg"), else "Rita 2 kg · Kofi 1 bag"; rows
+  carry "for Rita and Kofi" (`tags`) and "1 of 2 done" when partly ticked. Ticking a row sets every copy; removal of a merged line is per
+  list in the sheet. `prepRows` merges the same prep task across jobs the same way.
+- **Changes are small ops, `POST /api/next/list-items`** `{ops: [{kind: shop|prep, list|job|day, add:{id,…} | item + set:{…} | item +
+  remove}]}` → `{lists, pages}`. `job` = that booking's FIRST list (made on the first item: title "<first name> · <service>", shop_date =
+  its first shop day, same as the Job page did); `day` = the first standalone list (booking_id null/0) with that shop_date (made on the first
+  item: "Shopping · Thu 3 Dec"; the classic Shopping page shows it). Adds carry the browser's id (a replay adds nothing twice), set/remove on
+  something gone (or another business's list/job) is skipped, so offline replays are safe. `apply_list_op` (server) and `applyItems`
+  (browser) are MIRRORS: keep them identical (parity checked step by step by bundling lists.jsx with esbuild: 13/13). The browser applies ops
+  first (`useListOps`: optimistic, one request at a time so two quick adds never make two lists, re-applies still-pending ops on top of each
+  server answer, reloads on error), writes the page's own saved copy (`cachePut`) and patches every other saved copy (`patchCachedLists` →
+  new `offline.js updateCached`: the day pages, Job pages, `/shopping` and `/shopping/<id>`); `offline.js patchCaches` returns `{queued}` for
+  this path (no junk cache rows). The Job page's shopping AND prep now go through ops (its toggle/PATCH-the-whole-list calls are gone); memo +
+  step ticks still use `PATCH /next/jobs/{id}/page` and `/tick`.
+- **The day's lists:** `GET /api/next/day/{day}` (`_day_data`: `_day_steps` = every step session in a range from the SAME jobs the Diary
+  shows (`_jobs_between` start-7 … end+MAX_BEFORE+1, plans ensured); per job: who, service, category, its steps that day with tick keys +
+  ticked, flags `shop`, `prep` (non-batch prep) and `cook` (a batch job's prep = its cook day), its first list, its prep list; plus
+  `day_lists` (standalone lists dated that day) and `cook` (cook_summary)), `GET /api/next/day/{day}/suggest` (`_suggest` = the old job
+  suggestions generalised to several jobs: dishes of every invoice, recipe ingredients, bought before, price book, prep, and **`shops`**:
+  supplier names then shops used on lists before; the Job page's `/suggest` returns `shops` too). Page `frontend/src/next/Day.jsx` at
+  **`/app/day/:day`** (phone header "Shop & prep"): date with ‹ › for the day before/after, "Shopping for … Prep for …", a chip per job (→ its
+  Job page), the cook-day card, the shopping list (For: Everyone = the day's own list, or one client), the prep list (For: Everyone = every
+  prep job's list, or one), "Plan my route" across all the day's shops, **"Shopping done for …" / "Prep done for …"** (ticks that step on every
+  job), "See this day in the Diary".
+- **Ways in:** Today `ListsCard` (`[data-today-lists]`, from `today.lists` = `day_summary`: who + what's left, the same thing for two jobs
+  counted once) under the cook panel; a "List" chip on each day of "The rest of the week" with a shop/prep day (`dayHasLists`); the Diary
+  day panel's **"Shopping & prep list"** (`[data-open-day]`); the Job page's **"Also shopping Thu 3 Dec for Kofi"** card (`[data-mates]`,
+  from `job_page.mates` = `_mates`: other jobs sharing this job's shop / prep days; a batch job's cook doesn't count as a prep list).
+- **FAQ (rule #3):** Support — Job page answer (shop button, tap to change, "2kg rice"), new "Can I see one shopping list for everything on
+  the same day?"; public `/faq` — one line in "Can I choose which tools I see?".
+- **Verified:** backend `scratchpad/test_daylists.py` **46/46** (three jobs on one day, lists made on the first item with the right title/date,
+  the day's own list, merged summary counts, ticks/moves/amounts, replay + junk + gone + other business skipped, removal, a classic list dated
+  that day joins, day adds go on the first list, shop ticks, mates both ways, suggestions + shops, cancelled job leaves, 422s); parity 13/13;
+  `test_next.py` 51/51, `test_days.py` 56/56 (run with `PYTHONPATH=backend … <data dir>`); browser `scratchpad/dl_e2e.js` (`dl_run.sh` reseeds
+  with `dl_seed.py`) **53/53** desktop 1280 + phone 390: Today card + week List chip, merged rice = one line "3 kg for Marcia and Kofi", one
+  tick buys both, shop picker → day's list, For Kofi + "2 tins coconut milk", move both copies to a typed new shop keeping each amount, route
+  with addresses, merged prep + add for everyone, shopping done for both, day arrows, Job page: mates link, recipe chip into the picked shop,
+  amend an existing item's shop + amount, Diary button, phone: no sideways scroll, pill on screen, edit sheet fits with both boxes visible,
+  **no signal: tick + add show at once, survive a reload offline, nothing sent until back online, then both sync**; zero page errors.
+- **Harness lessons:** kit `Note` dropped data-attributes (now forwards `...rest`, like the old Badge gotcha); **`NInput` has `w-full`, so a
+  width class on it loses to it**: wrap the input in a sized div instead (the edit sheet's amount box pushed the unit box off the phone).
+- **Not built:** packing lists aren't on the day page; a job with two shop days shows its one list on both days (ticks are shared).
+- **Her "i still cant choose. a shop" (with a screenshot of the OLD Job page: name-only edit box, typed "Red Potatoes (Red Rooster)" under
+  Aldi) = she was on the live version before this merge**, not a bug. Her typed "(Red Rooster)" items fix by tapping them (rename + shop).
+- **MERGED to `main` on 3 Dec 2026 ("Merge all changes")**, a fast-forward of the branch (main had not moved since 3b829aa). Pre-merge:
+  `npm run build` clean, the backend loads, the suites above.
+- **No version bump** (standing rule).
+
+### Second follow-on (same 3 Dec, evening — invoice days that never reached the Diary; "make a list for Patricia")
+- **Her words** (screenshot of the new Today's week: Sun 6 Dec has a grey "Patricia and Breakfast · 10pm" = a phone-calendar / blocked
+  line, and no Patricia job anywhere): "It's not letting me click to make a list for Patricia. I've selected the cook and prep day in the
+  invoice and isn't reflecting here". Her data can't be read from here, so every way an invoice's picked days could stay out of the Diary
+  without a word was found (probe `scratchpad/test_invdays.py`, 9/16 on the old code) and fixed:
+  1. **No client on the invoice → never synced, silently** (the most likely one: a first-time client isn't in Clients and the Client box was
+     pick-only). `sync-booking` reasons are now split ("Choose the client to put this job in your Diary." / "Add the service day to put
+     this job in your Diary."). **Invoice editor (`Finance.jsx InvoiceEditorModal`):** amber `[data-diary-warning]` at the top of "Days for
+     this job" while a service day is set and no client; the Client select gains **"+ Add a new client"** (`__new` → inline
+     `[data-new-client]`: name / email / phone, Enter adds, Escape cancels, `POST /clients`, then picked); after every save `diary` state =
+     `{where}` → `[data-diary-where]` "In your Diary: Event Mon 7 Dec, 10am · Shop Sat 5 Dec (suggested) · Prep Sat 5 Dec · Cook Sun 6 Dec"
+     or `{error}` → `[data-diary-error]` (sync errors are no longer swallowed); Save & close toasts it ("Saved. In your Diary: …" sage /
+     "Saved. Choose the client…" red); editing any day / the client / the time clears the line until the next save. `whereText(w)` is
+     exported from Finance.jsx. Both sync replies carry **`where`** = `jobs.job_where()` (job_id, status, day_label, days, time, steps
+     [{kind, label, day, time, auto}], a batch job's prep labelled "Cook").
+  2. **Two invoices on one job** (one made again from its Job page, a deposit and the rest): sync returned `shared` before applying anything,
+     so NEITHER invoice could change the job's days again. Now, same day → **`jobs.apply_invoice_days()`** (the picked step days + the time
+     only; the job's day(s), service, package and price untouched) then `write_back` so the other invoice shows them, and a sent / paid
+     second invoice still moves the job forward (`forward()`: never back, an unpaid date request waits for its deposit); different day →
+     the invoice leaves that job and adopts / creates the job on its own day.
+  3. **A day picked more than ~31 days before its job never showed** (the calendar, the day page, mates and reminders only looked 31 days past
+     the window, though `plan_session` and the invoice allow any day). New **`jobs.jobs_touching(db, uid, lo, hi)`** = the near jobs as before
+     + jobs up to **`STEP_REACH` = 366** days later that have a PICKED (non-suggested) session in range (`picked_between`); used by
+     `calendar_days` and `nextapp._day_steps`; the reminder loop adds far jobs with a picked session today. The cook-day lookups
+     (`cook_jobs`, `/next/cook-days`) keep their +31 reach (batch cooks are on / just before delivery).
+  4. **Days of your own (custom steps, e.g. "Cook") are list days:** `_day_data` flags `prep` for custom steps of non-batch jobs (their prep
+     list shows on that day); `apply_ticks` adds `e.batch` to Today/Diary entries; `dayHasLists` counts custom steps when `!e.batch` (a batch
+     job's "Cook" stays on its cook day, as designed); the day page's done button covers prep + custom steps and names them ("Cook done for
+     Patricia").
+- **FAQ (rule #3):** Support "Can I set the shop, prep and cook days on the invoice?" (client first, any day even weeks ahead, the "In your
+  Diary" line, Cook days get a List) + new "I picked days on an invoice but they aren't in my Diary. Why?"; public `/faq` "Can I just
+  invoice…" (client, the invoice says where the job sits, add a client from the invoice).
+- **Verified:** backend `scratchpad/test_invdays.py` **32/32** (normal + custom Cook, where summary, no client / no day reasons, second invoice
+  keeps the job's price and applies its time, a paid second invoice confirms the job, shared-job day change + the other invoice follows, second invoice moved to another day = its own
+  job, a prep day 48 days before its job on the calendar + day page + Today, batch job's prep called Cook, custom Cook day = prep list day,
+  `batch` flags), `test_daylists` 46/46, `test_next` 51/51, `test_days` 56/56. Browser `scratchpad/pat_e2e.js` (`pat_run.sh`, seed
+  `pat_seed.py` = her case: a client-less invoice with Prep Sat 5 / Cook Sun 6 / event Mon 7 Dec + a "Patricia and Breakfast" block) **31/31**
+  desktop 1280 + phone 390: warning, add Patricia from the invoice (Enter doesn't save the invoice), "In your Diary" line, Today shows Prep /
+  Cook / Event · Patricia with List on both days, the cook day's page has her prep list ("Cook done for Patricia"), a client-less save says so
+  (panel + toast), choosing a client clears it, Save & close toast, phone fits with no sideways scroll, zero page errors; light theme checked.
+  Earlier suites: `dl_e2e` 53/53, `next_e2e` 76/76, 2 Dec `e2e.js` 57/57 (two of its checks failed identically on the PRE-change code: the
+  drill's sample jobs are dated from today, so on 3 Dec Kofi's shop landed on the test's day and `.first()` planned Kofi's job; write_back
+  was proven working on Kofi's invoice; the test now clicks Rita's line).
+- **Harness lessons:** don't pipe `reset_e2e.sh` (its backgrounded server keeps the pipe open and the run stalls): send it to a file. Sample
+  data dated from today drifts into fixed-date tests: pick entries by name, not `.first()`.
+- **For Ellice:** after the merge, open Patricia's invoice (Money), choose Patricia in Client (or "+ Add a new client"), Save: it says "In your
+  Diary: …" and Today shows her Prep and Cook days with a List button. If it says something is missing, it says what.
+- **MERGED to `main` on 3 Dec 2026 ("Merge")**, a fast-forward of the branch (main had not moved since 7b9e37c). Pre-merge: `npm run build`
+  clean, the backend loads, the suites above.
+- **No version bump** (standing rule).
+
+## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
+- **Her words:** "My cook days shop days etc always change. I like how my existing invoices features are set up please keep all
+  those features. I don't mind if the layout changes… Also I want the start typing auto populate recommendations… The only changes
+  will be adding the days of prep, shop etc based on what I select for that persons service. So there will be a default based on my
+  settings. But per invoice I will select service day, prep day shop day etc. then those dates will then populate automatically into
+  my diaries. I need a diary colour code system. And is there a way for this colour code to be mirrored into my iPhone diary. For any
+  page overall, when I type to search something I need an x button at the end of field to clear all in one go. Do not lose any of my
+  existing invoices!!"
+- **Per-invoice days (data):** new additive **`invoices.service_steps` JSON** (model + the ONE `invoices` key in `ensure_columns`):
+  `{"anchor": first service day they were picked for, "steps": [{kind, name, sessions: [{day, time}]}]}`; a blank day = the suggested
+  day. **NULL on every existing invoice = the invoice has no say** (its job keeps whatever its plan has), so nothing old changes.
+  `jobs.apply_invoice` → `invoice_steps(inv, first_day)` (if the service day moved since they were picked — Mise, a calendar move, a
+  tidy-up — the picked days move by the same number of days and the invoice is rewritten with the new anchor) → `apply_steps()` (match by
+  kind + name, case-insensitive; blank → suggested; steps it doesn't mention keep theirs; an unchanged day + time keeps its reminder
+  `sent` mark). **`write_back(db, owner, bk)`** puts calendar-side changes (`plan_session`, `add_session`, `remove_session`, `update_job`)
+  back onto every invoice linked to that job with a service date, so re-saving the invoice never undoes the calendar.
+- **Windows are only suggestions now:** `plan_session` accepts ANY date (within a year of the job); the assistant's `t_plan_step` lost
+  its window check; the job modal's planner keeps the window chips (days off now selectable, marked) plus "Or any other day" (date
+  input, `[data-plan-any-day]`). **`ensure_plan` behaviour change:** when a job's first day moves, days the chef picked herself move
+  WITH it by the same delta (`shifted` count, returned by `PATCH /jobs/{id}`) instead of being cleared back to suggested when they fell
+  outside the window; `cleared` is kept in the return for old callers and is always 0. Suggested days still recompute.
+- **Invoice editor (`Finance.jsx InvoiceEditorModal`, rewritten, every feature kept — verified button by button):** order is now
+  Number/Status/Issued/Due(/Paid on) → `[data-invoice-who]` Client · Service · Package · Booking → **`[data-job-days]` "Days for this
+  job"** (service day labelled with the service's day label, e.g. "Service day · Cook & deliver", time on the day, package day chips or
+  "More days on this invoice", then **"Before the day": one row per ON step of the service (`[data-step-day=kind]`, date input
+  `[data-step-date]`, weekday, "suggested" chip or "Use the suggested day", "+ Another shop day", × for extra runs)** → line items →
+  totals → payment terms → notes → buttons. Suggested days are computed client-side with the same rule as `suggest_day` (needs
+  `/diary/rules` work_days). Changing the service day / package days / service shifts picked days by the same delta (`update()`), and
+  an existing invoice (or a new invoice made from a job) loads the job's current days from `/jobs/{booking_id}`. `service_steps` is only
+  sent once days exist (picked or loaded); malformed saved data counts as none (`stepsData`). The first effect now sets the seeded form
+  synchronously (the next number arrives after), fixing a flash of the previous invoice. **Completely blank lines are left off on save**
+  (Enter makes a fresh line ready to type).
+- **Type-ahead (`frontend/src/lineahead.jsx`):** `LineAhead` replaces the line description input (`[data-line-desc=<id>]`, dropdown
+  `[data-line-suggestions]`, rows `[data-suggestion=source]`). Pool (`useLineSuggestions`): booking menu + saved menus (sized dishes as
+  one entry per size; `menulines.jsx dishEntries` now adds `sizeIdx`/`sizeCount`), **past invoice lines** (newest price, use count;
+  sections, deposits, receipts and £0 lines skipped), packages with a price ("The Full Table (The Home Edit)"), saved charges. Dedupe by
+  normalised wording, first source wins. Matching: every typed word must appear; starts-with > word-start > contains; then booking >
+  past > menu > package > charge. **"s …" / "l …"** = first / last size (or labels with 32oz/small vs 58oz/large; wrong sizes hidden).
+  Arrow keys + Enter pick; **Enter with no suggestion → price typed on the end ("Birthday cake £45") moves into the price box, then the
+  next line (a new one after the last) gets the cursor**; Escape closes the list without closing the modal. On phones each line is two
+  rows (description full width, then qty · price · copy · delete).
+- **Diary colour code (`frontend/src/diarycolours.js`, the one source on the frontend):** paid `#BFA987` (brand gold) · not paid yet
+  `#F4511E` · pre-orders `#8E24AA` · shop `#43A047` · prep `#1E88E5` · cook & other steps `#00897B` · date requests `#D81B60` ·
+  to-dos `#8E8E93` · blocked / other calendar grey (dashed). Styles are inline (tint `hex2E` + solid left bar + theme text), dashed for
+  suggested days / holds / blocks; verified legible on dark and light. Calendar month chips + week/day cards carry `data-type`;
+  `ColourKey` (`[data-colour-key]`) lists the main four + whatever is on screen; JobModal dots and Today's list use the same colours.
+  **Backend:** `jobs.pay_states()` = paid once every non-void invoice on the job is paid; no invoice → paid only if `no_invoice` or a
+  Pre-order day. Day entries (calendar_days) gain `pay` + `preorder`; `job_detail` gains `pay`.
+- **iPhone colours (`routers/calendar_feed.py`):** an iPhone colours whole calendars, never single events, so: `FEEDS` (keep the hexes
+  in step with `diarycolours.js`) → **`GET /api/calendar/<token>/<type>.ics`** for paid · unpaid · preorder · shop · prep · custom · held ·
+  todo (appointments go with to-dos), each with `X-WR-CALNAME:Command · <label>`, **`X-APPLE-CALENDAR-COLOR`**, a 1-hour refresh hint, and
+  its own UIDs (`…-<type>@creatistecommand`, still ignored by calsync). **`GET /api/calendar/<token>/iphone.mobileconfig`** = an Apple
+  configuration profile of 8 `com.apple.subscribedcalendar.account` payloads (stable uuid5 ids so re-installing replaces; https taken from
+  X-Forwarded-Proto/Host). `build_events()` now feeds both; **the original `/api/calendar/<token>.ics` output is byte-for-byte identical**
+  (drilled). UI: `ColourFeedsCard` (`[data-colour-feeds]`) at the top of Calendar → Phone & notifications: swatches, "Add them all to my
+  iPhone" (`[data-feed-profile]`, Safari → Allow → Settings → Profile Downloaded → Install), "pick the colour shown if one differs", "delete
+  the old single Command calendar or everything shows twice", and per-colour Copy links for Google/Mac/Outlook. ⚠️ Not testable here: a
+  real iPhone install of the profile and whether iOS honours X-APPLE-CALENDAR-COLOR on subscribe (macOS does; the card says how to set it
+  if not). The all-in-one card (`CalendarFeedCard`) is unchanged below it.
+- **Search ×:** `ui.jsx ClearButton` + `SearchInput` (× when there is text, keeps focus; Escape clears) and `pricebook.jsx
+  PriceBookSearch`. Covers Clients, Finance invoices, Inventory, Recipes, Suppliers, Admin, Ideas, Menus, Paid & booked, and every
+  price-book search (Shopping, Orders, Inventory, expenses).
+- **FAQ (rule #3):** Support — Calendar answer (colours, any day, days on the invoice), Your services (window = suggestion), iPhone answer
+  (colour calendars), invoice-first answer (Days for this job), the old "Settings → App & integrations" phone answer corrected, new: "Can I
+  set the shop, prep and cook days on the invoice?", "What do the colours on my calendar mean?", "Does the invoice suggest items as I
+  type?", "How do I clear a search box?". Public `/faq` invoice answer. Diary example card + Your services intro reworded.
+- **Verified:** **invoice-safety drill** (`scratchpad/drill_make.py` run on an `origin/main` worktree builds 8 real-shaped invoices: draft
+  with sections/sized/deposit-credit lines + discount + deposit %, a 3-day package with time, a paid event with a calendar-planned shop,
+  no-date, uploaded PDF, void, two dates, shared + receipted, a duplicate; then `drill_check.py` boots the NEW code on a copy) **19/19**:
+  column added, every original field of every invoice identical in the DB and the API, finance summary, calendar entries, to-plan, every
+  job plan and job detail unchanged, the original phone feed byte-identical, re-syncing an old invoice changes nothing. **New behaviour**
+  `scratchpad/test_days.py` **56/56** (picked days land outside the window, suggested + custom Cook, anchor shift, no double shift,
+  calendar → invoice write-back, re-save doesn't undo, calendar move shifts both picked days + keeps time + invoice follows, extra run both
+  ways, junk ignored, reminder mark kept, pay states, 8 colour feeds add up to the all-in-one, 404s, profile parses with 8 https
+  payloads + stable ids + every link works, Mise any day). **Browser** `scratchpad/e2e.js` **57/57** desktop 1280 + phone 390 (days
+  section, suggested/picked/shift/extra runs, type-ahead incl. "s jerk", Enter flow, typed price, tap pick, total, every old control
+  present, save with 3 lines + shop day, calendar chip green on the picked day, unpaid/paid colours, any-day planner writes back to the
+  invoice and the re-opened invoice shows it, week + Today colours, phone tab, search × on three pages, phone layout/no sideways scroll,
+  zero page errors). Light theme checked by screenshot.
+- **Harness notes:** a fresh DB gives the admin its `calendar_token` only on the SECOND boot (enter `TestClient(app)` twice); field
+  labels are CSS-uppercased (compare `.toLowerCase()`); a job modal opened from a step already has that step's planner open (its
+  `[data-plan-open]` button is hidden, so `.first()` hits the next step).
+- **For Ellice:** download a backup first (Admin → Overview → Database backup) — belt and braces, the drill shows nothing is touched.
+  Then merge. Set her usual days once under Calendar → Your services (e.g. Batchfully: shop the day before, prep on the day) so the
+  suggestions start right; each invoice can still change them. iPhone: Calendar → Phone & notifications → "Add them all to my iPhone"
+  in Safari, then delete the old single Command calendar.
+- **MERGED to `main` on 2 Dec 2026 ("Ok let's merge the new version")**, a fast-forward of the branch (main had not moved since
+  176582b). Pre-merge check: the new code booted on a copy of a database made by the live 176582b code: `invoices.service_steps` added,
+  all 5 invoices identical in every original column, finance/today/standing/calendar/holds/pre-orders 200, all three phone feeds work
+  (18/18); `npm run build` clean.
+- **"Still the old version" after the merge = the browser's saved copy of the page; fixed + merged the same evening.** The SPA
+  catch-all in `main.py` served `index.html` (and `sw.js`, `manifest.json`) with NO Cache-Control, so browsers used heuristic freshness
+  (10% of the file's age: a build 4 days old stays "fresh" ~10 hours) and the service worker's navigation handler (`fetch(request)`)
+  reused that copy, so the old bundle kept loading after every deploy (Render was fine). Fix: `main.py` sends `Cache-Control: no-cache`
+  on index.html / sw.js / manifest.json (hashed `/assets` unchanged) and `sw.template.js` fetches page navigations through `freshPage()`
+  = `new Request(request, {cache: 'no-cache'})` (falls back to `fetch(request)` if a browser can't copy a navigate request). Proven with
+  `scratchpad/stale_test.js` (real uvicorn + Chromium; the live 6d652ee build with its page dated 28 Nov, then the fixed build): first
+  open after the deploy still shows the old page, the new worker installs itself, the next open shows the new version, a fresh device gets
+  it at once, the offline shell still opens (10/10); the control run deploying a rebuild WITHOUT the fix still shows the old page on the
+  next open. A phone heals by itself: open once (the new worker installs), close fully, open again. **LESSON: always serve the SPA's HTML
+  and service worker with `Cache-Control: no-cache`.**
+- **No version bump** (standing rule).
+
+### Follow-on (same 2 Dec session — THE CLASSIC REFERENCE: every live screen kept, with Keep marks)
+- **Her ask:** "Can you keep a sample version of my current platform so I have a reference in case there's anything I've missed I want to
+  keep or go back to in my new version".
+- **The code = commit `176582b`** (`main`, 28 Nov, the live deploy on 2 Dec). It's in the history of `main` and of this branch, so it
+  can't be lost; run it beside anything with `git worktree add ../command-classic 176582b`, bring a file back with
+  `git checkout 176582b -- <path>`. A local tag `classic-2026-12-02` was made but **the push was refused (403: this session may push only
+  its own branch)**; not retried. Ellice can make a permanent named copy herself: GitHub → Releases → Draft a new release → tag
+  `classic-2026-12-02`, Target → Recent commits → 176582b ("What's Up Christmas copy shortened…", 28 Nov); main has moved on since.
+- **The browsable reference = artifact "Command Classic Reference"** https://claude.ai/artifact/T2aahypEuEjSAzLVBetfBZ (private to her;
+  copy in `docs/reference/command-classic-2026-12-02/`: `index.html` works offline, `README.md` lists all 75 screens with what each does,
+  `shots/` = 75 desktop + 24 phone WebP). Sections: everyday (her 7 menu items + their windows), running events (More tools), kitchen,
+  business, settings, platform admin, what clients and visitors see. Each screen: picture (tap = whole screen, Desktop/Phone), where it
+  lives, what it does, **Keep this** + an optional note.
+- **⚠️ BEFORE BUILDING ANY PART OF THE NEW VERSION, read her marks:** ArtifactData `list` on that URL, collection `keep` (doc id = screen
+  id, `{keep, note, at}`; empty when published). The page uses the `db` capability with default rules (she writes; view-only people see).
+  The wake subscription failed to register, so nothing notifies this session when she marks: read them when the build starts.
+- **How it was made:** `scripts/reference_setup.py` (fresh DB through the API with the 176582b code: the demo chef + her services from
+  `OWNER_PRESET`, invoices INV-2026-001..005 incl. a DAY 1/DAY 2 draft, a date request, pre-orders, a review, a pending chef for the
+  onboarding screen) and `scripts/reference_capture.js` (Playwright, 1280 wide + 390 phone, en-GB dates, example cards shown only on the
+  first screen). Not in the pictures: the 2 Dec work (not live yet), Mise (needs the AI key), the catering site. Harness notes: a fresh DB
+  only mints tokens on the second boot; the system python's PIL is broken here (use `backend/.venv/bin/python` for Pillow); the
+  onboarding slots API returns `{days:[{date,times}]}`; invoices made through the API have no number unless you set one.
+- **No version bump** (standing rule).
+
+## Previous session (2026-11-30 — THE REDESIGN BRIEF: modular, site-linked Command; clickable prototype for approval)
+- **Her words (summarised closely):** Command should let *anyone with a website* link their site's features to the
+  back end first, then tailor Command from a **full list of customisable modules** that suit the business. "It suits
+  specifics I needed help with on the spot. It's no longer generic. Very over complicated and still not streamlined.
+  At this moment I don't use Command for what I initially made it for. It's overwhelming, over complicated, over done.
+  I still use my notes app. Everything should become seamless and effortless in one." Her flow for The Creatiste
+  Catering: (1) a client leaves an enquiry → a **very clear enquiry area** to review and answer; (2) for existing
+  clients she **builds an invoice from the menu items on her live site** → they pay → (3) it **lands in her diary**;
+  (4) she then sets **prep days, shop days, service/delivery day**; (5) a **hold-a-date** request lands in the
+  **client's area** to process; (6) **autocomplete**: typing a menu item suggests from past entries and her site;
+  (7) opening the job's **shop** part from the calendar gives an easy-to-type list with suggestions from recipes/menu
+  **plus the shop route**; (8) **prep**: easy to check, easy to edit lists.
+- **Diagnosis (why three rounds of "simplify" failed):** she said "over complicated, I still use my notepad" on 9 Nov and
+  "an absolute mess" on 16 Nov; each fix ADDED a layer (day shares, hold stages, service windows/packages/notice/request
+  days, Paid & booked flags, Mise with 15 tools + voice, the tidy-up engine, `nav_hidden` "More tools"). Today there are
+  **24 nav items**, **two overlapping job views** (Calendar job modal vs BookingDetail tabs), and her **site's menus live
+  in `site/src/content/site.js`, not in Command data**, so invoices can't suggest them. The answer is structural, not
+  another layer: fewer places, one job page, modules that are genuinely OFF (not tucked away), the site as the source.
+- **Delivered: clickable prototype (artifact) "Command Redesign Prototype"** — https://claude.ai/artifact/MWXEm6rqmaXaBEhynTX9So
+  (source kept at `docs/prototypes/command-redesign-2026-11-30.html`; open it in a browser). Phone-first, her brand,
+  her real services + Batchfully price list (37 dishes, 32/58oz prices) + Home Edit packages + Clean Dream; sample
+  clients. Shows: **Link your website** (6 linked parts: enquiry form, menus & price list, services, reserve your date,
+  order pages, reviews) → **Choose your tools** (29 modules in 4 always-on + Get booked / Get paid / Get ready / Run the
+  business; presets by business type, hers = 16 on) → **5 tabs: Today · Enquiries · Diary · Clients · More** → enquiry
+  (Reply with template → WhatsApp/email, Hold the date, Build invoice, Not for us) → **invoice with autocomplete** (site
+  menu + "used before"; per-guest line prefilled from the enquiry's guest count; "Birthday cake £45" typed-price lines;
+  More options collapsed) → **Mark paid → "It's in your Diary" → suggested shop/prep days** (from each service's usual
+  offsets, Sundays skipped) → **one Job page** (days with ticks, on-the-menu, shopping list with suggestion chips from
+  the dishes + "bought before", grouped by shop, **route → Google Maps**; prep list with "from last time" chips; notes)
+  → client page with **date requests to Accept / Can't do → held → deposit in → booked**. Switching a module off removes
+  it everywhere (e.g. Prep lists off → no prep section); unlinking the site menu removes its suggestions. Today has a
+  **jot pad** (her Notes-app habit) whose lines move onto a job's shopping/prep list. Verified with Playwright 34/34
+  (phone 390 + desktop 1440, zero page errors, no sideways scroll).
+- **Build plan once she approves (phased, all reversible, nothing deleted, data untouched):**
+  1. **Modules:** `users.modules` JSON (null = classic, everything as today, so other chefs see no change) + a
+     `frontend/src/modules.js` registry that gates nav, routes, Today cards, job sections and settings; replaces
+     `nav_hidden`/"More tools". 5-tab shell. Presets by business type. Setup wizard (link site → choose tools) for new chefs.
+  2. **Your website:** Settings → Your website with the linked parts. Her site: Command becomes the menu source of truth
+     (or the site build publishes its menus as JSON that Command reads); other chefs: paste a URL → read schema.org/menu
+     text through an SSRF-guarded fetch (reuse calsync's guard) → menu library; enquiry-form embed snippet + a lenient
+     form webhook (field aliases) for existing forms.
+  3. **Enquiries page** over enquiry-status bookings with the four actions.
+  4. **One Job page** merging the Calendar job modal + BookingDetail: days (job_plan steps as plain dates; no window UI),
+     menu from the invoice, the job's ShoppingList with suggestions (dishes → recipes/history, price book) + Maps route,
+     prep checklist, notes. Diary opens it; a shop/prep day opens it at that section.
+  5. **Invoice editor slimmed** (client, service, day/time, autocomplete from menu library + history, More options);
+     Mark paid → Diary + days sheet. Keep receipts/deposits/numbering behind it.
+  6. **Today simplified** (waiting for you, today's ticks, jot pad, the week). Mise/Paid & booked/tidy-up become modules.
+- **Questions for her (asked in chat):** does the flow match how she works; which tools stay on (Mise, Paid & booked?);
+  should a sent-but-unpaid invoice pencil its date (prototype: yes, dashed) or only paid ones show. **Build after her yes.**
+- **⚠️ KEY INPUT, same day (prototype Version 2): her real iPhone Notes page for "today's clients" (sent at 03:04).** It's a
+  **timed running order for ALL of the day's batch clients together** ("5.30 Wash" · "Boil pastas / Rice on / potato steaming /
+  sweet potato & plantain roasting" · "Mac made / fry plantain" · "Mix pasta base corn season x 2 Small" · "Cook mince & Prawns -
+  small sweet chilli for Pasta" · "7.30 am" · "Large + small skinless Jerk" · "A couple boneless sweet chilli for pasta" · "Teriyaki
+  drums" · "9 Final pack up & get ready" · a personal line "Tires"), then **one pack list per client** in **S/L shorthand** ("S Baked
+  Plantain", "S Creamy Mash", "Mac", "S + L Skinless Jerk Thigh"; S = 32oz, L = 58oz). LESSONS for the build:
+  (1) **for batch work the unit is the COOK DAY, not the job** — a per-job prep list is wrong for Batchfully Made; she cooks every
+  client's order in one morning run, ordered by stage (starches/roasting → mac/veg → bases → mince & seafood → proteins at 7:30 →
+  pack at 9); (2) every line is **derivable from that day's invoices** (she does the counting in her head today); (3) she names dishes
+  her own way (**Skinless jerk thigh, Teriyaki drums, Ginger soy beef, Coconut rice, Garlic prawn, Creamy mash, Mac**), several are
+  protein + flavour variants not on the site list, so the menu library must learn her names/aliases and the invoice must accept
+  "s garlic prawn" / "l jerk"; (4) **Batchfully cooks on the delivery morning, shopping the day before** (the live `OWNER_PRESET`
+  has prep 2→1 days before: wrong for the cook step); (5) free personal lines belong on the same page. **Prototype V2 builds all
+  of this:** Today on a cook day = "Cook day · <clients> · N containers" → running order generated from the invoices (dish → stage
+  table `COOK`, protein counts "1 small + 1 large", same-verb steps merged "Cook mince & prawns", fixed 5:30/7:30/9:00 blocks; tick,
+  tap-to-edit, add a line or "10.30" for a new time) → pack lists per client in her shorthand with ticks. Batch jobs' pages link to
+  their cook day instead of a prep list; event jobs (Corporate, Table, Loaded Bar) keep their own prep list. The sample clients in the
+  prototype are renamed (Marcia, Kofi) but their orders mirror her note exactly. Verified Playwright **50/50** (V2 test adds 16 checks).
+  **In the real build, the cook day goes in step 4 (job page) / step 6 (Today)**: generate from paid batch invoices whose cook day is
+  that date; remember her block times and her edits/order from last time; a per-dish "stage" set once (defaults from names).
+- **No version bump** (standing rule).
+
+## Previous session (2026-10-24, twenty-eighth wave — THE CREATISTE CATERING public website, v1 built)
 - Branch `claude/creatiste-catering-site-bh4dsh`. Ellice's ask: finally build the **official catering business
   website** (thecreatistecatering.com — domain owned, DNS at Cloudflare jill+quinton). A site had been made for her as
   a gift earlier in the year on a website builder, then effectively revoked; she sent a **screen recording of it** +
@@ -1165,6 +1586,12 @@ Command** (matched by the email used on invoices); the £15 is **non-refundable,
   Edited `BATCHFULLY_LIST` in `site/src/content/site.js`, reprinted `site/public/docs/batchfully-made-price-list.pdf` from
   `/batchfully-made-price-list` (node Playwright `page.pdf` preferCSSPageSize + printBackground; Python playwright isn't installed in a fresh
   container). Text identical to her file, 1 A4 page; the `?v=` build id busts her cached copy.
+  **2026-11-26: foil packs for baked dishes.** Her standard sizes for baked dishes that can't go in the black containers are **17oz (0.5L)
+  and 23oz foil packs**. The Pastas section carries a `baked` sub-block (`{label:'Baked', columns:['17oz','23oz'], note:'foil pack',
+  items}`) rendered by `BatchfullyCard` under the pasta rows (`[data-doc-baked]`: "BAKED (foil pack)" on the left, then 17OZ / 23OZ in the
+  same 96px two-column grid as every 32/58 header so the sizes and prices line up down the page). **Mac & cheese £6 / £8.50.** Add more
+  baked dishes to `baked.items`. Same day: Boiled eggs now have a 58oz price (**£5.50 / £8.50**); the "Sauces £2 · Dressings 50p" note is
+  gone from the Sauces & dressings header (her call). Still 1 A4 page.
 
 - **Clean Dream hero photos + video reel (2026-12-05).** Her five bowl photos (`site/public/photos/clean-dream-{four,steak-pair,
   beef-bulgur,three,feta-pair}.jpg`, ≤1800px q82) now crossfade every 5 s across the top of `/cleandream` (`CLEAN_DREAM.slides`, `HeroSlides`
@@ -1194,6 +1621,68 @@ Command** (matched by the email used on invoices); the £15 is **non-refundable,
   VITE_ENQUIRY_TOKEN=mock VITE_ROUTER=hash VITE_BASE=./`, strip fonts/photos/docs, default hash `#/account`.
 - **Still TODO from Ellice:** tick "Regular" on the clients she wants to have this (their email must match their invoices); say if Sun to Thu / one week lead /
   3 open holds are right; the earlier list (budgets, Instagram widget, menu offerings, Stripe keys when she wants cards).
+
+- **CHRISTMAS TRAY PRE-ORDERS + PAST EVENTS + PORTFOLIO FILM (2026-11-28, branch `claude/christmas-preorders`, merged to `main`).** Ellice: a page in
+  What's On where people pre-order the Christmas menu (her flyer attached, already printed with thecreatistecatering.com/christmas): **£250, Black
+  Friday flash sale £219 until 5 Dec**; collect **Thursday 24 Dec** at a designated time/place (the Clean Dream collection points, W5 + SW15), time
+  slots set closer to the day, **updates by email**; **special delivery = surcharge calculated on confirmation**; **pre-orders close 17 Dec (9am on her
+  flyer)**; standard inputs + notes; **no additions or amendments**; **bank transfer, confirmed once she accepts (Mark paid) and the money lands, then
+  an email confirmation**. Plus: keep a past events section on What's Up with a button to the portfolio, and add Soulfood Friday 2.0 to the
+  portfolio with a description, photo and her video. ⚠️ **5 December 2026 is a SATURDAY** (24th Thu, 17th Thu): copy says "until Saturday 5 December"
+  (the browser test caught my first "Friday").
+  - **Command (`preorders.py`):** `CHRISTMAS_OFFER` (slug `christmas-2026`, kind `seasonal`, path `christmas`, date 2026-12-24, closes
+    2026-12-17T09:00, pay `bank`, one item "The Christmas trays" £250 with **`sale: {price: 219, until: "2026-12-06T00:00", label}`** (`until` = when the
+    sale ENDS, exclusive) and the five trays as a `fixed` group so the kitchen list counts them; slots w5/sw15 with blank `time`; delivery enabled with
+    its own `label`/`awaiting_note`/`receipt_note`; `collect_note` + `confirm_note` in email wording) loaded onto her account by `apply_owner_offers`
+    via the new generic **`_owner_page(extras, template, keep_keys, push_keys)`** (adds until the date passes; a higher `rev` pushes menu/closing onto
+    her copy keeping slots, pay, capacity, pause, notes, private key, updates log). **`_now()`** is the one clock (tests patch it). **`item_price(item,
+    now)`**: sale price until `sale.until`, used by `price_box(offer, box, now)`; `build_order` prices the whole order at one moment; `public_copy` adds
+    **`price_now`** to items on sale (the server's clock decides, the site shows it). Emails: `confirm_note` replaces the WhatsApp line when a page has
+    one (Clean Dream unchanged, verified), delivery label/notes come from the page, the collect note is skipped for delivery orders, and
+    **`_slot_now`** reads the collection point from the page as it is NOW, so a time slot set after ordering reaches the receipt and updates. Chef side:
+    `_page` returns `slots` (all), `price_now`/`sale` per item and the last `updates`; `PUT /preorders/offers/{slug}` takes **`slots: [{id, place,
+    time}]`** (by id; the single place/time fields still edit slot 1); new **`POST /preorders/offers/{slug}/email` {subject, message, include_waiting,
+    preview}** = "Email everyone": one email per customer address (paid + bank-pending unless include_waiting false), each with their own collection
+    point (now) + reference, sent one after another off the request (0.6s apart for Resend), a copy to the owner, logged in the offer's `updates`
+    (last 10); 503 when email isn't configured, 422 empty/no customers, staff 403.
+  - **Command UI (`Preorders.jsx`):** a page with 2+ slots shows each collection point's Place + Time slot (`[data-f-slot]`); card header says
+    "Seasonal · date"; items line shows "£219 (Black Friday flash sale, then £250)"; **"Email everyone"** (`EmailEveryone` in a `PreviewModal`: subject,
+    message, include-waiting tick, "Check who it goes to" shows recipients + the first email, then "Send to N customers"); "Updates sent" log line.
+    FAQs (rule #3): Support "How do I tell everyone who ordered…" + "Can an order page run a sale price…", public `/faq` pre-orders answer extended.
+  - **Site:** `site/src/pages/Christmas.jsx` at **`/christmas`** (+ `/christmas/confirmed` = `PopUpConfirmed`, `/xmas` and `/christmas-trays` redirect),
+    `CHRISTMAS` in content (mirror of the offer + copy). Her flyer's palette (cream #F8ECD7, green #1B390B, maroon #5A1D20, ink #17100B, tan #B79F7C,
+    faint dot pattern) in Anton + Jost: hero lockup set with **`FitLine`** (each line fitted to its column; the hero grid is `grid-cols-1` +
+    `min-w-0` or the phone column widens to the text), £219 with £250 struck + sale chip, closing line, flyer (`/flyers/christmas/menu.webp` +
+    `-600`, tap = lightbox); tan menu panel with maroon rules; 4 how-steps; order form: sets stepper (1 to 5, `maxSets`), collection point radios +
+    special delivery (address required), name/phone/email/allergies/notes, honeypot; summary + "Pay £x by bank transfer" (disabled until the form is
+    complete) → bank details + copy → "I’ve paid, place my order" → `/bank` → thank-you with reference. Each set is a box named "First · set n of N".
+    Card path + `?preview=1` + closed/paused/sold-out/finished states as PopUp; WhatsApp handoff when Command can't be reached. `londonNow()` and
+    **`priceNow(item)`** moved into content (shared). The header is solid ink on `/christmas` (`LIGHT_HERO` in `App.jsx`, the cream hero would hide
+    the ivory nav). What's Up: Christmas is a featured `NOW` item (flyer, "Pre-order now", chips switch from the £219 line to £250 after the sale,
+    `until: 2026-12-24`); nav sub-links "Pre-order Christmas trays" (`until 2026-12-17`) + "Past events"; phone menu button until 17 Dec; the live bar
+    picks it up. **Past events** = `PAST_EVENTS` in content → `PastEvents` on What's Up (`#past-events`): flyer + details + "See it in our portfolio"
+    → `/portfolio#work-<slug of work>`. **Portfolio:** Soulfood Friday 2.0 is the first entry (Pop-ups & Events · Brand-led Pop-up · 20 November 2026)
+    with **`video`** → `Film` (poster still, play button, `preload="none"`, native controls once played) and **`photos`** (3 stills under the body).
+    Her 107 MB .mov → `site/public/video/soulfood-friday-2.mp4` (720×1280 H.264 CRF 28 veryfast, AAC 112k, faststart, 8.6 MB; Pages limit 25 MiB);
+    stills/poster/logo from the video in `site/public/photos/soulfood/`. Terms gain "Christmas tray pre-orders" (refund before close, none after:
+    mirrors her pop-up terms, flagged to her); privacy notice covers any order + emailed updates.
+  - **Verified:** `scratchpad/test_christmas.py` **59/59** (boot load + idempotent, sale switch at 6 Dec 00:00 London, public price_now, orders priced
+    £219/£438/£250, slots/delivery/validation, preview saves nothing, every tray in the summary, slot times saved + public + in the receipt, booking on
+    24 Dec, delivery wording, email everyone preview/paid-only/send/owner copy/log, close at 9am 17 Dec, finished 25 Dec, rev bump keeps her
+    settings, Clean Dream still £8 + WhatsApp wording). Playwright `e2e/verify_xmas.py` **74/74** desktop 1440 + phone 390 + Command, zero page errors:
+    page + Anton + price/sale/closing, real bank orders landing in Command (collection + delivery), preview, offline fixed-clock £250 + closed,
+    What's Up featured + past events → portfolio entry in view, film poster/play/controls, stills, no em dashes, live bar, nav, Command slot times
+    saved + public, Email everyone peek + send + log, Mark paid. Harness: Command e2e via `e2e/app_e2e.py` (email captured to mail.jsonl, so Email
+    everyone doesn't 503); a fresh DB gives the admin an enquiry token only on the SECOND boot; the order endpoint allows 8 orders per IP per 10 min
+    (clear `ratelimit._hits` between test sections); nav dropdown text needs `text_content()` (it's visibility-hidden until hover).
+  - **For Ellice:** after the deploy the page is on her Pre-orders as "Christmas with The Creatiste Catering". Set the time slots there when decided
+    (each collection point has its own), then "Email everyone". Mark paid = accept (sends the confirmation). Optional: "Most boxes to take" caps sets.
+  - **Same-day tweaks (her "All good" list):** the What's Up Christmas description ends at "Five trays, each feeding 10 to 15 people." (no tray
+    list); the Soulfood film cover is HER seasoning shot (`photos/soulfood/cover.webp`, 900px) and the three video stills are replaced by her
+    two photos (`plate.webp`, `plating.webp`; the photo row is 2 columns when there are 2); the film's play circle sits at `video.playY` (76%)
+    so it doesn't hide the seasoning falling onto the plate (`Film` in Portfolio.jsx, default 50%); **"East Croydon" now reads "London"
+    everywhere on the site** (What's Up, past events, /soulfood, portfolio). Command's own Soulfood record (`SOULFOOD_OFFER`, her saved page)
+    still says East Croydon: internal only, the page is finished and `apply_owner_offers` no longer touches it. Playwright 34/34.
 
 
 ### DEPLOYING THE CATERING SITE (Cloudflare Pages — Ellice does this once; ~10 minutes)

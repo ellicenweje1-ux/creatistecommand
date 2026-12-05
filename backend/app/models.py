@@ -103,6 +103,9 @@ class User(Base):
     diary_rules: Mapped[dict] = mapped_column(JSON, default=dict)  # {max_per_day, prep_days, public, horizon_days}
     job_setup: Mapped[dict] = mapped_column(JSON, default=dict)     # {services:[...], remind_unplanned}: how each service runs (routers/jobs.py)
     notify_prefs: Mapped[dict] = mapped_column(JSON, default=dict)  # which pop-up notifications this business gets (app/notify.py)
+    # The new Command (Dec 2026 redesign): {"mode": "new"|"classic", "on": [tool keys], "preset", "setup_done",
+    # "site": {"url", "linked": {part: bool}, "menu_text"}}. NULL = the classic Command, exactly as before (routers/nextapp.py).
+    modules: Mapped[dict] = mapped_column(JSON, nullable=True, default=None)
     admin_notes: Mapped[str] = mapped_column(Text, default="")
     # Password reset: a short-lived token emailed to the user (see routers/auth_router.py)
     reset_token: Mapped[str] = mapped_column(String(64), default="")
@@ -255,6 +258,8 @@ class Booking(OwnedMixin, Base):
     job_plan: Mapped[dict] = mapped_column(JSON, default=dict)
     # "No invoice needed" (a favour, a free tasting): keeps this job off the Paid & booked "no invoice yet" list.
     no_invoice: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Where a website enquiry is in the new Command's Enquiries inbox: '' (new) | replied | held | invoiced | closed.
+    enquiry_state: Mapped[str] = mapped_column(String(12), default="")
     menu: Mapped[list] = mapped_column(JSON, default=list)       # [{id,course,name,recipe_id,notes}]
     equipment: Mapped[list] = mapped_column(JSON, default=list)  # [str]
     dietary_notes: Mapped[str] = mapped_column(Text, default="")
@@ -395,6 +400,11 @@ class Invoice(OwnedMixin, Base):
     service_days: Mapped[list] = mapped_column(JSON, default=list)        # every day a multi-day package covers (first = service_date)
     # "No date needed" (a product, a past job, a top-up): keeps this invoice off the Paid & booked "no date yet" list.
     no_date: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The shop / prep / other days picked on this invoice for its job:
+    #   {"anchor": the service day they were picked for, "steps": [{kind, name, sessions: [{day, time}]}]}
+    # A blank day means "the suggested day" from the service's settings. NULL (every invoice saved before this existed)
+    # means the invoice has no say: the job keeps whatever its calendar plan already has. See routers/jobs.py apply_invoice.
+    service_steps: Mapped[dict] = mapped_column(JSON, nullable=True, default=None)
 
 
 class Expense(OwnedMixin, Base):
@@ -623,3 +633,27 @@ class PreOrder(OwnedMixin, Base):
     paid_at: Mapped[datetime] = mapped_column(DateTime, nullable=True)
     booking_id: Mapped[int] = mapped_column(Integer, nullable=True)
     client_id: Mapped[int] = mapped_column(Integer, nullable=True)
+
+
+class Jot(OwnedMixin, Base):
+    """A line on the new Command's jot pad (Today): typed in a second, sorted later onto a job's shopping or prep list."""
+    __tablename__ = "jots"
+    text: Mapped[str] = mapped_column(String(500), default="")
+
+
+class JobPage(OwnedMixin, Base):
+    """The new Command's one Job page keeps a few things of its own beside the booking: the prep list, a note to self
+    and which days have been ticked off ("shop|Shop|2026-12-01")."""
+    __tablename__ = "job_pages"
+    booking_id: Mapped[int] = mapped_column(Integer, index=True)
+    prep: Mapped[list] = mapped_column(JSON, default=list)      # [{id, n, done}]
+    memo: Mapped[str] = mapped_column(Text, default="")
+    ticks: Mapped[list] = mapped_column(JSON, default=list)     # ["<kind>|<name>|<day>", ...]
+
+
+class CookDay(OwnedMixin, Base):
+    """A cook morning's running order as the chef has ticked and edited it (the order itself is written from that day's
+    batch invoices each time it's opened): {done: {key: true}, edits: {key: text}, extra: [{key, text|time}], packed: {key: true}}."""
+    __tablename__ = "cook_days"
+    day: Mapped[str] = mapped_column(String(10), index=True)
+    state: Mapped[dict] = mapped_column(JSON, default=dict)

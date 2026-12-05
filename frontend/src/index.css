@@ -127,3 +127,7 @@ body { @apply bg-base text-fg font-body antialiased; }
   .print-doc thead { display: table-header-group; }   /* repeat the header on each page */
   .print-doc tr { break-inside: avoid; page-break-inside: avoid; }
 }
+
+/* ── The new Command ─────────────────────────────────────────────────────── */
+@keyframes nextRise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { [data-site-parts] [data-part] { animation: none !important; } }

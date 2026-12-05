@@ -256,24 +256,44 @@ def sync_booking(invoice_id: int, db: Session = Depends(get_db), user=Depends(re
       * no booking yet  -> one is created (quoted while the invoice is a draft, confirmed once it is sent or paid);
       * a request or pencilled booking for that client and day -> it is adopted, not duplicated;
       * already linked  -> its date, type and price follow the invoice (unless another invoice shares that booking).
-    A booking that is further on than the invoice (confirmed, in prep, completed) is never moved back."""
+    A booking that is further on than the invoice (confirmed, in prep, completed) is never moved back.
+
+    A job with more than one invoice keeps its day, price and service, but the shop / prep days picked on whichever invoice
+    is saved still go onto it; an invoice moved to another day leaves that job and becomes (or joins) the job on its day."""
+    from .jobs import apply_invoice, apply_invoice_days, job_where, plan_days
+
     inv = get_owned(db, Invoice, invoice_id, ws_id(user))
-    if not inv.service_date or not inv.client_id:
-        return {"ok": False, "reason": "Add the service date and the client to put this invoice in your Diary."}
+    if not inv.client_id:
+        return {"ok": False, "reason": "Choose the client to put this job in your Diary."}
+    if not inv.service_date:
+        return {"ok": False, "reason": "Add the service day to put this job in your Diary."}
     client = db.get(Client, inv.client_id)
     st = (inv.service_type or "").strip()
     total = invoice_total(inv)
     want = "confirmed" if inv.status in ("sent", "paid", "overdue") else "quoted"
     uid = ws_id(user)
+    owner = db.get(User, uid)
     bk = db.get(Booking, inv.booking_id) if inv.booking_id else None
     if bk and bk.user_id != uid:
         bk = None
     created = False
+    order = {"enquiry": 0, "quoted": 1, "confirmed": 2, "in_prep": 3, "completed": 4, "cancelled": 0}
+
+    def forward(b: Booking) -> None:
+        """Further on, never back: a sent or paid invoice confirms the job (an unpaid date request waits for its deposit)."""
+        if not (b.date_hold and not b.deposit_paid) and order.get(want, 0) > order.get(b.status, 0):
+            b.status = want
+
     if bk:
         shared = db.query(Invoice.id).filter(Invoice.user_id == uid, Invoice.booking_id == bk.id, Invoice.id != inv.id).first()
         if shared:
-            return {"ok": True, "booking_id": bk.id, "created": False, "shared": True}
-    else:
+            if inv.service_date == bk.date or inv.service_date in plan_days(bk):
+                forward(bk)
+                apply_invoice_days(db, owner, bk, inv)
+                db.commit()
+                return {"ok": True, "booking_id": bk.id, "created": False, "shared": True, "where": job_where(db, owner, bk)}
+            bk = None   # this invoice is for another day now: it leaves that job (the other invoice keeps it)
+    if not bk:
         bk = (db.query(Booking).filter(Booking.user_id == uid, Booking.client_id == inv.client_id, Booking.date == inv.service_date,
                                        Booking.status.in_(["enquiry", "quoted", "confirmed", "in_prep"])).order_by(Booking.id.asc()).first())
     if not bk:
@@ -286,15 +306,10 @@ def sync_booking(invoice_id: int, db: Session = Depends(get_db), user=Depends(re
         bk.quoted_price = total
         if st and not bk.date_hold:
             bk.event_type = st
-        unpaid_request = bk.date_hold and not bk.deposit_paid
-        if not unpaid_request:
-            order = {"enquiry": 0, "quoted": 1, "confirmed": 2, "in_prep": 3, "completed": 4, "cancelled": 0}
-            if order.get(want, 0) > order.get(bk.status, 0):
-                bk.status = want
+        forward(bk)
     # The job's plan (days, start time, shop / prep steps) follows the invoice's service, package, days and time.
-    from .jobs import apply_invoice
-    apply_invoice(db, db.get(User, uid), bk, inv)
+    apply_invoice(db, owner, bk, inv)
     db.flush()
     inv.booking_id = bk.id
     db.commit()
-    return {"ok": True, "booking_id": bk.id, "created": created}
+    return {"ok": True, "booking_id": bk.id, "created": created, "where": job_where(db, owner, bk)}

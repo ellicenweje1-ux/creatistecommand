@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { CAREERS, NOW, nowActive } from '../content/site.js'
+import { CAREERS, NOW, PAST_EVENTS, nowActive } from '../content/site.js'
 import { Button, Eyebrow, Heading, Reveal, Section, asset } from '../ui.jsx'
 import { EnquireBand } from './Home.jsx'
 import { AvailabilityBlock } from '../availability.jsx'
@@ -61,6 +61,44 @@ function Featured({ item }) {
   )
 }
 
+/* Past events: what has been and gone, each with its flyer and a way through to the full story in Our Portfolio. */
+const workSlug = (s) => s.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')
+function PastEvents() {
+  if (!PAST_EVENTS.items.length) return null
+  return (
+    <Section ground="ink" id="past-events" className="scroll-mt-20 border-t border-ink-3">
+      <div className="max-w-2xl">
+        <Reveal><Eyebrow>{PAST_EVENTS.eyebrow}</Eyebrow></Reveal>
+        <Reveal delay={1}><Heading className="mt-5">{PAST_EVENTS.title}</Heading></Reveal>
+        <Reveal delay={2}><p className="lede mt-6 text-ivory/70">{PAST_EVENTS.intro}</p></Reveal>
+      </div>
+      <div className={`mt-12 grid gap-5 ${PAST_EVENTS.items.length > 1 ? 'lg:grid-cols-2' : 'max-w-4xl'}`} data-past-events>
+        {PAST_EVENTS.items.map((it, i) => {
+          const to = `/portfolio#work-${workSlug(it.work || it.name)}`
+          return (
+            <Reveal key={it.name} delay={i % 2} as="article" className="grid gap-6 border border-ink-3 bg-ink-2/60 p-5 sm:grid-cols-[minmax(0,240px)_1fr] sm:p-7" data-past-event={workSlug(it.name)}>
+              <Link to={to} className="block self-start border border-gold/20 transition-colors hover:border-gold" aria-label={`${it.cta}: ${it.name}`}>
+                <img src={asset(it.flyer.src)} alt={it.flyer.alt} loading="lazy" className="block h-auto w-full" />
+              </Link>
+              <div className="flex flex-col">
+                <div className="flex items-center gap-3">
+                  <p className="eyebrow">{it.kind}</p>
+                  <span className="font-body text-[11px] uppercase tracking-wide text-smoke">Past</span>
+                </div>
+                <p className="mt-3 font-display text-[30px] leading-tight">{it.name}</p>
+                {it.sub ? <p className="mt-1 font-body text-[12px] uppercase tracking-eyebrow text-gold">{it.sub}</p> : null}
+                <p className="mt-2 font-display text-[18px] italic text-gold-light">{it.when}</p>
+                <p className="mt-4 flex-1 font-body text-[14px] font-light leading-relaxed text-ivory/70">{it.detail}</p>
+                <div className="mt-6"><Button to={to} variant="ghost" data-past-cta>{it.cta}</Button></div>
+              </div>
+            </Reveal>
+          )
+        })}
+      </div>
+    </Section>
+  )
+}
+
 export default function WhatsOn() {
   const items = NOW.items.filter(nowActive)
   const featured = items.filter((i) => i.live && i.flyer)
@@ -82,6 +120,7 @@ export default function WhatsOn() {
           </div>
         </div>
       </Section>
+      <PastEvents />
       <Section ground="linen" id="careers" className="scroll-mt-20">
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-16">
           <div className="lg:col-span-4">

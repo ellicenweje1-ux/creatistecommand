@@ -825,8 +825,7 @@ def t_plan_step(db, owner, user, a, today):
         raise ToolError(f"That job has no '{want or 'such'}' step (its steps: {names}).")
     st = detail["steps"][si]
     day, t = _day(a.get("day"), required=True, field="day"), _time(a.get("time"))
-    if not (st["window"][0] <= day <= st["window"][1]):
-        raise ToolError(f"{st['name']} for {detail['who']} can be any day from {_d(st['window'][0])} to {_d(st['window'][1])}; {_d(day)} is outside that.")
+    # Any day will do (the owner's shop and prep days change job to job); the service's window only sets the suggested day.
     before = dict(st["sessions"][0])
     _http(plan_session, bk.id, {"si": si, "ii": 0, "day": day, "time": t}, db, user)
     return {"card": card("step", f"{st['name']} for {detail['who']}", [_when(day, t, today) + ("" if t else ", any time")],

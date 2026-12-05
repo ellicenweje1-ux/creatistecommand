@@ -40,9 +40,10 @@ self.addEventListener('fetch', (event) => {
   if (request.headers.has('range') || /\.(mp3|m4a|ogg|wav)$/i.test(url.pathname)) return
 
   // Page navigations: fresh from the network when online (so updates flow through),
-  // the cached shell when not.
+  // the cached shell when not. "no-cache" makes the browser check with the server instead of
+  // reusing a copy it kept from before a deploy (which could show the old version for hours).
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('/')))
+    event.respondWith(freshPage(request).catch(() => caches.match('/')))
     return
   }
 
@@ -109,6 +110,14 @@ self.addEventListener('notificationclick', (event) => {
     }),
   )
 })
+
+function freshPage(request) {
+  try {
+    return fetch(new Request(request, { cache: 'no-cache' }))
+  } catch (e) {
+    return fetch(request) // a browser that can't copy a page request: the old behaviour
+  }
+}
 
 function putRuntime(request, response) {
   caches

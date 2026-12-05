@@ -6,6 +6,7 @@ import { useAuth } from '../auth'
 import { cls, fmtMoney } from '../format'
 import { showTime, timeRange } from '../timeinput'
 import { Button, Icon, Spinner, toast, toastErr } from '../ui'
+import { hexOf, typeOf } from '../diarycolours'
 
 /* Today: the one screen to open in the morning. The assistant at the top (say or type what you need), then what is
    waiting for you, what does not match between money and dates, today and the next few days, and your to-dos.
@@ -18,10 +19,6 @@ const longDay = (iso) => { const d = at(iso); return `${WD[d.getDay()]} ${d.getD
 const shortDay = (iso) => { const d = at(iso); return `${WD[d.getDay()].slice(0, 3)} ${d.getDate()} ${MON[d.getMonth()].slice(0, 3)}` }
 
 const NEED_ICON = { request: 'calendar', deposit: 'coins', lapsed: 'alert', order: 'cart', review: 'star', enquiry: 'mail', overdue: 'clock' }
-const DOT = {
-  day: 'bg-copper', shop: 'border-[1.5px] border-copper', prep: 'border border-fg/40 bg-parchment', custom: 'border border-fg/40 bg-parchment',
-  held: 'border-[1.5px] border-dashed border-copper', calendar: 'border-[1.5px] border-dashed border-fg/40', block: 'border-[1.5px] border-dashed border-fg/40',
-}
 
 function Tick({ done, onClick, label }) {
   return (
@@ -51,14 +48,38 @@ function EntryRow({ e, onTick, onOpen }) {
   return (
     <li>
       <button type="button" onClick={() => onOpen(e)} className="flex w-full items-center gap-3 py-2 text-left hover:opacity-80" data-entry={e.kind}>
-        <span className={cls('inline-block h-3 w-3 shrink-0 rounded-[3px]', DOT[e.kind] || DOT.prep)} aria-hidden="true" />
+        <span className={cls('inline-block h-3 w-3 shrink-0 rounded-[3px]', e.auto && 'opacity-60')} style={{ background: hexOf(typeOf(e)) }} data-type={typeOf(e)} aria-hidden="true" />
         <span className="min-w-0 flex-1 text-sm">
           <span className="font-medium">{head}</span>{e.kind !== 'block' ? <span> · {e.who}</span> : null}
-          <span className="ml-2 text-xs text-fg/45">{[t, e.auto ? 'suggested day' : '', e.kind === 'day' ? e.sub : ''].filter(Boolean).join(' · ')}</span>
+          <span className="ml-2 text-xs text-fg/45">{[t, e.auto ? 'suggested day' : '', e.kind === 'day' ? e.sub : '', e.kind === 'day' && !e.preorder && e.pay !== 'paid' ? 'not paid yet' : ''].filter(Boolean).join(' · ')}</span>
         </span>
         <Icon name="chevronRight" size={14} className="shrink-0 text-fg/30" />
       </button>
     </li>
+  )
+}
+
+/* The new Command (Ellice's redesign): offered on the platform owner's own account first. Opens setting it up, or switches
+   straight back if it was set up before. */
+function NewCommandCard() {
+  const { user, setUser } = useAuth()
+  const navigate = useNavigate()
+  if (user?.role !== 'admin' || user?.is_staff) return null
+  const before = !!user?.modules?.setup_done
+  const go = async () => {
+    if (!before) { navigate('/setup'); return }
+    try { setUser(await api.put('/auth/me', { modules: { mode: 'new' } })); navigate('/app') } catch (e) { toastErr(e) }
+  }
+  return (
+    <button type="button" onClick={go} data-new-command
+      className="flex w-full items-center gap-3 rounded-xl border border-copper/55 bg-gradient-to-br from-copper/[0.12] to-transparent px-4 py-3.5 text-left hover:border-copper">
+      <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-copper/20 text-copper"><Icon name="sparkle" size={18} /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{before ? 'Switch back to the new Command' : 'Try the new Command'}</span>
+        <span className="block text-sm text-fg/60">Your website linked, only the tools you choose, one page per job. Same data: switch back any time.</span>
+      </span>
+      <Icon name="chevronRight" size={16} className="shrink-0 text-fg/40" />
+    </button>
   )
 }
 
@@ -95,6 +116,8 @@ export default function Today() {
         <h1 className="font-display text-2xl font-semibold tracking-tight md:text-3xl">{hello}{data.first_name ? `, ${data.first_name}` : ''}</h1>
         <p className="mt-0.5 text-sm text-fg/55">{longDay(data.today)}</p>
       </header>
+
+      <NewCommandCard />
 
       <AssistantBox status={data.assistant} />
 

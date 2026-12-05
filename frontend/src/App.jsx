@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { RequireActive, RequireAdmin, RequireAuth, useAuth } from './auth'
 import { cls } from './format'
 import { AssistantLauncher } from './assistant'
@@ -28,7 +28,22 @@ import ResetPassword from './pages/ResetPassword'
 import Orders from './pages/Orders'
 import Preorders from './pages/Preorders'
 import Reviews from './pages/Reviews'
-import CalendarPage from './pages/Calendar'
+import CalendarPage, { PhoneTab, ServicesTab } from './pages/Calendar'
+import NextShell from './next/Shell'
+import NextToday from './next/Today'
+import NextEnquiries, { NextEnquiry } from './next/Enquiries'
+import NextDiary from './next/Diary'
+import NextClients, { NextClient } from './next/Clients'
+import NextJob from './next/Job'
+import CookDayPage from './next/Cook'
+import NextDay from './next/Day'
+import NextMoney from './next/Money'
+import NextMore from './next/More'
+import NextTools from './next/Tools'
+import NextWebsite from './next/Website'
+import NextSetup from './next/Setup'
+import { H1, Lede } from './next/kit'
+import { isNew } from './next/modules'
 import Packing from './pages/Packing'
 import PublicEnquiry from './pages/PublicEnquiry'
 import PublicInvoice from './pages/PublicInvoice'
@@ -289,6 +304,36 @@ function AppShell() {
   )
 }
 
+/* The new Command or the classic one, as the business owner chose (users.modules.mode). Same data either way. */
+function AppFrame() {
+  const { user } = useAuth()
+  return isNew(user) ? <NextShell /> : <AppShell />
+}
+function ByMode({ classic, next }) {
+  const { user } = useAuth()
+  return isNew(user) ? next : classic
+}
+/* Old links (notifications, the assistant, bookmarks) still land in the right place in the new Command. */
+function CalendarLink() {
+  const [params] = useSearchParams()
+  const job = params.get('job')
+  const tab = params.get('tab')
+  if (job) return <Navigate to={`/app/job/${job}`} replace />
+  if (tab === 'services') return <Navigate to="/app/services" replace />
+  if (tab === 'phone') return <Navigate to="/app/phone" replace />
+  return <Navigate to="/app/diary" replace />
+}
+function BookingLink() {
+  const { id } = useParams()
+  return <Navigate to={`/app/job/${id}`} replace />
+}
+function ServicesPage() {
+  return (<div><H1>Your services</H1><Lede>How each service runs: its shop and prep days (suggestions you can move on any job), its packages and usual times.</Lede><ServicesTab /></div>)
+}
+function PhonePage() {
+  return (<div><H1>Phone &amp; notifications</H1><Lede>Your Diary on your iPhone in colour, your other calendars read in, and pop-up reminders.</Lede><PhoneTab /></div>)
+}
+
 export default function App() {
   return (
     <Routes>
@@ -307,15 +352,28 @@ export default function App() {
       <Route path="/r/:id" element={<PublicReceipt />} />
       <Route path="/enquire/:token" element={<PublicEnquiry />} />
       <Route path="/founders/:code" element={<FoundersInvite />} />
-      <Route path="/app" element={<RequireAuth><RequireActive><AppShell /></RequireActive></RequireAuth>}>
-        <Route index element={<Today />} />
+      <Route path="/setup" element={<RequireAuth><RequireActive><NextSetup /></RequireActive></RequireAuth>} />
+      <Route path="/app" element={<RequireAuth><RequireActive><AppFrame /></RequireActive></RequireAuth>}>
+        <Route index element={<ByMode classic={<Today />} next={<NextToday />} />} />
+        <Route path="enquiries" element={<NextEnquiries />} />
+        <Route path="enquiries/:id" element={<NextEnquiry />} />
+        <Route path="job/:id" element={<NextJob />} />
+        <Route path="cook/:day" element={<CookDayPage />} />
+        <Route path="day/:day" element={<NextDay />} />
+        <Route path="money" element={<ByMode classic={<Navigate to="/app/finance?tab=invoices" replace />} next={<NextMoney />} />} />
+        <Route path="more" element={<NextMore />} />
+        <Route path="tools" element={<NextTools />} />
+        <Route path="website" element={<NextWebsite />} />
+        <Route path="services" element={<ServicesPage />} />
+        <Route path="phone" element={<PhonePage />} />
+        <Route path="clients/:id" element={<NextClient />} />
         <Route path="guide" element={<Home />} />
         <Route path="standing" element={<Standing />} />
         <Route path="dashboard" element={<Dashboard />} />
-        <Route path="bookings" element={<Bookings />} />
-        <Route path="bookings/:id" element={<BookingDetail />} />
+        <Route path="bookings" element={<ByMode classic={<Bookings />} next={<Navigate to="/app/enquiries" replace />} />} />
+        <Route path="bookings/:id" element={<ByMode classic={<BookingDetail />} next={<BookingLink />} />} />
         <Route path="tastings" element={<Tastings />} />
-        <Route path="clients" element={<Clients />} />
+        <Route path="clients" element={<ByMode classic={<Clients />} next={<NextClients />} />} />
         <Route path="recipes" element={<Recipes />} />
         <Route path="menus" element={<Menus />} />
         <Route path="inventory" element={<Inventory />} />
@@ -324,8 +382,8 @@ export default function App() {
         <Route path="orders" element={<Orders />} />
         <Route path="preorders" element={<Preorders />} />
         <Route path="reviews" element={<Reviews />} />
-        <Route path="calendar" element={<CalendarPage />} />
-        <Route path="diary" element={<Navigate to="/app/calendar" replace />} />
+        <Route path="calendar" element={<ByMode classic={<CalendarPage />} next={<CalendarLink />} />} />
+        <Route path="diary" element={<ByMode classic={<Navigate to="/app/calendar" replace />} next={<NextDiary />} />} />
         <Route path="allergens" element={<Allergens />} />
         <Route path="suppliers" element={<Suppliers />} />
         <Route path="tasks" element={<Tasks />} />

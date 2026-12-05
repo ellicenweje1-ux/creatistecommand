@@ -11,7 +11,7 @@ from .. import config, mailer
 from ..auth import hash_password, require_admin
 from ..database import get_db
 from ..models import (
-    PreOrder, DiaryBlock, SiteCustomer,
+    PreOrder, DiaryBlock, SiteCustomer, Jot, JobPage, CookDay,
     ActivityLog, Appointment, BlockedSlot, Booking, Client, ClientReview, DeletedItem, Design, Expense,
     FounderFeedback, Idea, InventoryItem, Invoice, Menu, OnboardingSession, OnlineOrder, PackingList,
     Payment, PushSubscription, Quote, RoutePlan, Recipe, Shift, ShoppingList, Supplier, SupplierPrice,
@@ -32,6 +32,7 @@ PURGE_MODELS = (
     ActivityLog, Appointment, Booking, Client, ClientReview, DeletedItem, Design, DiaryBlock, Expense, FounderFeedback,
     Idea, InventoryItem, Invoice, Menu, OnboardingSession, OnlineOrder, PackingList, Payment, PushSubscription,
     PreOrder, Quote, RoutePlan, Recipe, Shift, ShoppingList, SiteCustomer, Supplier, SupplierPrice, SupportTicket, Task,
+    Jot, JobPage, CookDay,
 )
 
 # Fields stripped from any chef record sent to the admin UI.

@@ -70,6 +70,16 @@ const PATHS = {
   send: 'M4 12 20 4l-5 16-3.2-6.3L4 12Zm7.8 1.7L20 4',
   eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
   eyeOff: 'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1L23 23',
+  // The new Command's places and tools
+  inbox: 'M3 13h5l2 3h4l2-3h5M5.5 5h13L21 13v5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18v-5l2.5-8Z',
+  knife: 'M14.5 3.5 4 14l3 3 2.5-2.5m5-11 4 4L9.5 16.5M14.5 3.5c2 1 4.5 3.5 5 6L12 17',
+  chat: 'M20 15.5a1.5 1.5 0 0 1-1.5 1.5H8l-4 3.5V5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v10Z',
+  flag: 'M5 21V4m0 0h12l-2.2 4L17 12H5',
+  bag: 'M6 8h12l1 12.5H5L6 8Zm3 0a3 3 0 0 1 6 0',
+  grid: 'M4 4h6.5v6.5H4V4Zm9.5 0H20v6.5h-6.5V4ZM4 13.5h6.5V20H4v-6.5Zm9.5 0H20V20h-6.5v-6.5Z',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18ZM3 12h18M12 3c2.4 2.5 3.6 5.5 3.6 9s-1.2 6.5-3.6 9c-2.4-2.5-3.6-5.5-3.6-9S9.6 5.5 12 3Z',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  chart: 'M4 4v16h16M8 15l3.5-3.5 3 3L20 9',
 }
 
 export function Icon({ name, size = 18, className = '', strokeWidth = 1.8 }) {
@@ -334,11 +344,24 @@ export function Tabs({ tabs, value, onChange }) {
   )
 }
 
+/* × at the end of a search box: clears it in one tap and keeps the cursor in the box. Shown only when there's text. */
+export function ClearButton({ onClear, label = 'Clear search' }) {
+  return (
+    <button type="button" aria-label={label} title={label} onMouseDown={(e) => e.preventDefault()} onClick={onClear} data-clear-search
+      className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-fg/40 transition-colors hover:text-fg">
+      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-fg/10"><Icon name="x" size={12} strokeWidth={2.4} /></span>
+    </button>
+  )
+}
+
 export function SearchInput({ value, onChange, placeholder = 'Search…', className = '' }) {
+  const ref = useRef(null)
   return (
     <div className={cls('relative', className)}>
       <Icon name="search" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg/35" />
-      <input className="input pl-9" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+      <input ref={ref} className="input pl-9 pr-10" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder}
+        onKeyDown={(e) => { if (e.key === 'Escape' && value) { e.stopPropagation(); onChange('') } }} />
+      {value ? <ClearButton onClear={() => { onChange(''); ref.current?.focus() }} /> : null}
     </div>
   )
 }

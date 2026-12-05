@@ -82,6 +82,44 @@ function KitchenList({ rows }) {
   )
 }
 
+/* Email everyone who has ordered from one page: a time slot set, a change of plan. Shows who it will reach and the first
+   email before anything goes; one email per customer, each with their own collection point and order reference. */
+function EmailEveryone({ open, onClose, page, onSent }) {
+  const [subject, setSubject] = useState('')
+  const [message, setMessage] = useState('')
+  const [waiting, setWaiting] = useState(true)
+  const [peek, setPeek] = useState(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (open) { setSubject(`An update on your ${page.title} order`); setMessage(''); setPeek(null) } }, [open, page.title])
+  if (!open) return null
+  const body = { subject, message, include_waiting: waiting }
+  const check = async () => {
+    setBusy(true)
+    try { setPeek(await api.post(`/preorders/offers/${page.slug}/email`, { ...body, preview: true })) } catch (e) { toastErr(e) } finally { setBusy(false) }
+  }
+  const send = async () => {
+    setBusy(true)
+    try { const r = await api.post(`/preorders/offers/${page.slug}/email`, body); toast(`Sending to ${r.sent} customer${r.sent === 1 ? '' : 's'}. You get a copy.`); onClose(); onSent() } catch (e) { toastErr(e) } finally { setBusy(false) }
+  }
+  return (
+    <PreviewModal open onClose={onClose} title={`Email everyone: ${page.title}`} confirmLabel={peek ? `Send to ${peek.count} customer${peek.count === 1 ? '' : 's'}` : 'Check who it goes to'}
+      onConfirm={peek ? send : check} busy={busy} confirmDisabled={!message.trim() || (peek && !peek.count)}>
+      <div className="space-y-3" data-email-everyone-modal>
+        <p className="text-sm text-fg/70">One email to each customer who has ordered from this page, with their own collection point (as it is set now) and order reference added underneath. Use it for the time slots, a change of place, anything they need to know.</p>
+        <Field label="Subject"><Input value={subject} onChange={(e) => { setSubject(e.target.value); setPeek(null) }} data-email-subject /></Field>
+        <Field label="Message"><Textarea rows={6} value={message} onChange={(e) => { setMessage(e.target.value); setPeek(null) }} placeholder="e.g. Collection times are set: W5 from 11am to 12pm, SW15 from 1pm to 2pm." data-email-message /></Field>
+        <label className="flex items-center gap-2 text-sm text-fg/80"><input type="checkbox" checked={waiting} onChange={(e) => { setWaiting(e.target.checked); setPeek(null) }} /> Include orders still awaiting a bank transfer</label>
+        {peek ? (
+          <div className="rounded-lg border border-line p-3 text-sm" data-email-peek>
+            <p className="font-medium">{peek.count ? `Goes to ${peek.count} customer${peek.count === 1 ? '' : 's'}: ${peek.to.join(', ')}` : 'Nobody to send to yet: no orders on this page.'}</p>
+            {peek.sample ? <pre className="mt-2 whitespace-pre-wrap font-body text-xs text-fg/70">{peek.sample.body}</pre> : null}
+          </div>
+        ) : null}
+      </div>
+    </PreviewModal>
+  )
+}
+
 /* Each order page on the chef's website: its link, whether it is taking orders, card or bank transfer, and for a one-off
    event the everyday settings (where and when you collect, when pre-orders close, a box limit, pause). */
 function OrderPage({ page, user, cardReady, stripeKey, stripeAccount, onSaved }) {
@@ -89,7 +127,8 @@ function OrderPage({ page, user, cardReady, stripeKey, stripeAccount, onSaved })
   const [busy, setBusy] = useState(false)
   const [menuJson, setMenuJson] = useState('')
   const [editingMenu, setEditingMenu] = useState(false)
-  useEffect(() => { setF({ date: page.date, closes: page.closes, place: page.slot?.place || '', time: page.slot?.time || '', capacity: page.capacity || '', collect_note: page.collect_note || '' }) }, [page])
+  useEffect(() => { setF({ date: page.date, closes: page.closes, place: page.slot?.place || '', time: page.slot?.time || '', capacity: page.capacity || '', collect_note: page.collect_note || '', slots: (page.slots || []).map((s) => ({ id: s.id, label: s.label, place: s.place || '', time: s.time || '' })) }) }, [page])
+  const [mailOpen, setMailOpen] = useState(false)
   const save = async (patch, msg = 'Saved') => {
     setBusy(true)
     try { await api.put(`/preorders/offers/${page.slug}`, patch); toast(msg); onSaved() } catch (e) { toastErr(e) } finally { setBusy(false) }
@@ -107,11 +146,13 @@ function OrderPage({ page, user, cardReady, stripeKey, stripeAccount, onSaved })
   const copyPrivate = async () => { try { await navigator.clipboard.writeText(privateLink); toast('Private link copied') } catch { window.prompt('Copy the private link:', privateLink) } }
   if (!f) return null
   const event = !!page.date
+  const multi = (f.slots || []).length > 1
+  const setSlot = (n, patch) => setF((v) => ({ ...v, slots: v.slots.map((x, i) => (i === n ? { ...x, ...patch } : x)) }))
   return (
     <Card className="p-5" data-order-page={page.slug}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="font-display text-lg">{page.title} <span className="ml-1 text-sm font-normal text-fg/55">{event ? `Pop-up · ${fmtDate(page.date)}` : 'Your main order page'}</span></p>
+          <p className="font-display text-lg">{page.title} <span className="ml-1 text-sm font-normal text-fg/55">{event ? `${page.kind === 'seasonal' ? 'Seasonal' : 'Pop-up'} · ${fmtDate(page.date)}` : 'Your main order page'}</span></p>
           {link ? <p className="mt-1 text-sm"><a href={link} target="_blank" rel="noreferrer" className="text-copper hover:underline" data-page-link>{link.replace(/^https?:\/\//, '')}</a> <button type="button" onClick={copy} className="ml-2 text-xs text-fg/55 hover:text-fg">Copy</button></p>
             : page.path ? <p className="mt-1 text-sm text-fg/60">/{page.path} on your website (add your website under Settings → Business to see the full link)</p> : null}
         </div>
@@ -158,21 +199,34 @@ function OrderPage({ page, user, cardReady, stripeKey, stripeAccount, onSaved })
 
       {event ? (
         <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Field label="Collection place"><Input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} placeholder="e.g. The Yard, 12 Example Street, E1" data-f-place /></Field>
-          <Field label="Collection time"><Input value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} placeholder="e.g. 5pm to 9pm" data-f-time /></Field>
+          {multi ? f.slots.map((sl, n) => (
+            <div key={sl.id} className="grid gap-3 sm:col-span-2 sm:grid-cols-2 lg:col-span-3 lg:grid-cols-[1fr_2fr_1fr]" data-f-slot={sl.id}>
+              <p className="self-end pb-2 text-sm font-medium">{sl.label || `Collection point ${n + 1}`}</p>
+              <Field label="Place"><Input value={sl.place} onChange={(e) => setSlot(n, { place: e.target.value })} /></Field>
+              <Field label="Time slot" hint="Blank until it’s set"><Input value={sl.time} onChange={(e) => setSlot(n, { time: e.target.value })} placeholder="e.g. 12pm to 2pm" data-f-slot-time /></Field>
+            </div>
+          )) : (
+            <>
+              <Field label="Collection place"><Input value={f.place} onChange={(e) => setF({ ...f, place: e.target.value })} placeholder="e.g. The Yard, 12 Example Street, E1" data-f-place /></Field>
+              <Field label="Collection time"><Input value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} placeholder="e.g. 5pm to 9pm" data-f-time /></Field>
+            </>
+          )}
           <Field label="Date of the event"><Input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
           <Field label="Pre-orders close"><Input type="datetime-local" value={f.closes} onChange={(e) => setF({ ...f, closes: e.target.value })} data-f-closes /></Field>
           <Field label="Most boxes to take" hint="Blank for no limit"><Input type="number" min="0" value={f.capacity} onChange={(e) => setF({ ...f, capacity: e.target.value })} data-f-capacity /></Field>
           <Field label="How to collect (shown to customers)" className="sm:col-span-2 lg:col-span-3"><Textarea rows={2} value={f.collect_note} onChange={(e) => setF({ ...f, collect_note: e.target.value })} /></Field>
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-3">
-            <Button size="sm" disabled={busy} onClick={() => save({ place: f.place, time: f.time, date: f.date, closes: f.closes, capacity: Number(f.capacity) || 0, collect_note: f.collect_note })} data-save-page>Save</Button>
+            <Button size="sm" disabled={busy} onClick={() => save({ ...(multi ? { slots: f.slots.map(({ id, place, time }) => ({ id, place, time })) } : { place: f.place, time: f.time }), date: f.date, closes: f.closes, capacity: Number(f.capacity) || 0, collect_note: f.collect_note })} data-save-page>Save</Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => save({ paused: !page.paused }, page.paused ? 'Taking orders again' : 'Orders paused')} data-pause>{page.paused ? 'Start taking orders again' : 'Pause orders'}</Button>
             <Button size="sm" variant="ghost" onClick={() => { setMenuJson(JSON.stringify(page.offer, null, 2)); setEditingMenu(!editingMenu) }}>{editingMenu ? 'Close menu editor' : 'Edit the menu (advanced)'}</Button>
-            <span className="text-xs text-fg/55">{page.closes_text ? `Closes ${page.closes_text}.` : ''} {page.items.map((i) => `${i.name} ${fmtMoney(i.price)}`).join(' · ')}</span>
+            <Button size="sm" variant="secondary" onClick={() => setMailOpen(true)} data-email-everyone>Email everyone</Button>
+            <span className="text-xs text-fg/55">{page.closes_text ? `Closes ${page.closes_text}.` : ''} {page.items.map((i) => (i.sale && i.price_now !== i.price ? `${i.name} ${fmtMoney(i.price_now)} (${i.sale.label || 'sale'}, then ${fmtMoney(i.price)})` : `${i.name} ${fmtMoney(i.price)}`)).join(' · ')}</span>
           </div>
           {editingMenu ? <div className="sm:col-span-2 lg:col-span-3"><Textarea rows={18} className="font-mono text-xs" value={menuJson} onChange={(e) => setMenuJson(e.target.value)} /><div className="mt-2"><Button size="sm" onClick={saveMenu} disabled={busy}>Save menu</Button></div></div> : null}
+          {page.updates?.length ? <p className="text-xs text-fg/55 sm:col-span-2 lg:col-span-3" data-updates-log>Updates sent: {page.updates.slice().reverse().map((u) => `${fmtDate(u.at.slice(0, 10))} “${u.subject}” to ${u.count}`).join(' · ')}</p> : null}
         </div>
       ) : null}
+      <EmailEveryone open={mailOpen} onClose={() => setMailOpen(false)} page={page} onSent={onSaved} />
     </Card>
   )
 }

@@ -93,22 +93,23 @@ const EXAMPLES = {
 
   diary: {
     title: 'One invoice, planned out',
-    blurb: 'Saving an invoice put this job on its day. Its shop is planned; its prep is still waiting in To plan:',
+    blurb: 'Saving an invoice put this job on its day, with the shop and prep days picked on the invoice, each in its own colour:',
     item: (
       <MockItem
         title="Jane Doe · Weekly meal prep"
         badges={<Badge tone="copper">Cook & deliver · Thu 12pm</Badge>}
         metas={[
           <Meta key="s" icon="cart">Shop · Tue 9:30am</Meta>,
-          <Meta key="p" icon="clock">Prep · any day Tue to Wed · to plan</Meta>,
+          <Meta key="p" icon="clock">Prep · Wed · suggested day</Meta>,
         ]}
-        note="Each of these shows on your phone calendar too, with a pop-up before it."
+        note="Each of these shows on your phone calendar too, in the same colours, with a pop-up before it."
       />
     ),
     tips: [
-      'Set each service’s shop and prep windows once under Your services; every invoice uses them.',
+      'Set each service’s usual shop and prep days once under Your services; on each invoice you can pick any other day.',
       'Type times the way you would on a pad: 8, 930 or 2pm all work. Leave it blank for any time that day.',
-      'Add your calendar link to your phone once (Phone & notifications) and switch on notifications on the device.',
+      'Gold is paid, orange not paid yet, green shop, blue prep. The key sits above the calendar.',
+      'Add your calendar to your phone once (Phone & notifications) and switch on notifications on the device.',
     ],
   },
   clients: {

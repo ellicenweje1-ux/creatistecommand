@@ -21,6 +21,8 @@ labelling is a read-off."""
 import copy
 import re
 import secrets
+import threading
+import time
 from datetime import date as _date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -171,8 +173,75 @@ SOULFOOD_OFFER = {
 }
 
 
+# Ellice's Christmas tray special (Christmas Eve 2026): five supporting trays sold as ONE set at ONE price, collected on
+# Thursday 24 December from the Clean Dream collection points, or special delivery for a surcharge she confirms by email.
+# A set menu: nothing to choose, no additions or amendments (the trays are a `fixed` group, so the kitchen list counts
+# them). The Black Friday flash sale price applies until the end of Saturday 5 December (London time), then the full price;
+# every order is priced here at the moment it is placed. Updates go to customers by EMAIL (her choice), not WhatsApp.
+CHRISTMAS_TRAYS = ["Jollof rice", "Mac & cheese", "Cranberry & smoked turkey cornbread stuffing",
+                   "Orange & maple rainbow carrots & parsnips", "Roasted spiced plantain halves"]
+CHRISTMAS_OFFER = {
+    "slug": "christmas-2026",
+    "title": "Christmas with The Creatiste Catering",
+    "kind": "seasonal",
+    "path": "christmas",                      # thecreatistecatering.com/christmas
+    "intro": "The perfect accompaniments to your Christmas spread: five trays, one price, collected on Christmas Eve.",
+    "currency": "GBP",
+    "date": "2026-12-24",
+    "closes": "2026-12-17T09:00",             # pre-orders close Thursday 17 December at 9am
+    "rev": 1,                                 # bump to push a menu, price or closing-time change onto her saved copy once
+    "pay": "bank",                            # bank transfer, confirmed when she marks it paid
+    "capacity": 0,                            # most sets to take (0 = no limit); each set is one box
+    "paused": False,
+    "items": [{
+        "id": "christmas-trays", "name": "The Christmas trays", "price": 250,
+        # `until` is when the sale ENDS (exclusive): the flash sale runs to the end of Saturday 5 December.
+        "sale": {"price": 219, "until": "2026-12-06T00:00", "label": "Black Friday flash sale"},
+        "desc": "Five trays, each feeding 10 to 15 people. A set menu: no additions or amendments.",
+        "groups": [{"id": "trays", "label": "Trays", "pick": "all five", "min": 5, "max": 5, "fixed": True,
+                    "options": [{"name": n} for n in CHRISTMAS_TRAYS]}],
+    }],
+    "slots": [
+        {"id": "w5", "label": "Collection point 1", "place": "Sandringham Mews Car Park, W5", "time": ""},
+        {"id": "sw15", "label": "Collection point 2", "place": "Sainsbury’s Putney Car Park, SW15", "time": ""},
+    ],
+    "delivery": {
+        "enabled": True, "label": "Special delivery (surcharge confirmed by email)",
+        "note": "Special delivery is available for a surcharge, worked out from your address and confirmed by email.",
+        "awaiting_note": "Special delivery: we will email you the delivery surcharge for your address. Your order is "
+                         "accepted once the full amount, including delivery, has reached us.",
+        "receipt_note": "Special delivery: your delivery time is emailed to you closer to the day.",
+    },
+    "collect_note": "Collection is on Thursday 24 December at the collection point you chose. Your time slot is emailed "
+                    "to you closer to the day.",
+    "confirm_note": "Your order is accepted once your payment reaches us, and your confirmation is emailed to you. "
+                    "Any updates, including your collection time slot, come to this email address.",
+    "allergens_note": "Please tell us about any allergies before you pay. The menu is set, so we cannot make additions "
+                      "or amendments.",
+}
+
+
 def _tz():
     return ZoneInfo(config.ONBOARDING_TZ)
+
+
+def _now() -> datetime:
+    """The business's local time now (one place, so tests can fix the clock)."""
+    return datetime.now(_tz())
+
+
+def item_price(item: dict, now: datetime | None = None) -> float:
+    """An item's price at a moment: its sale price while the sale lasts (`sale.until` is the London date-time the sale
+    ends, exclusive), otherwise its full price."""
+    sale = item.get("sale") or {}
+    if sale.get("price") is not None and sale.get("until"):
+        try:
+            ends = datetime.fromisoformat(str(sale["until"])[:16]).replace(tzinfo=_tz())
+        except ValueError:
+            ends = None
+        if ends and (now or _now()) < ends:
+            return float(sale["price"])
+    return float(item.get("price") or 0)
 
 
 def offer_for(user: User) -> dict:
@@ -223,7 +292,7 @@ def invited(offer: dict, key: str | None) -> bool:
 def offer_state(offer: dict, now: datetime | None = None, private: bool = False) -> str:
     """open | paused | closed (pre-orders over) | finished (the day has passed). A lunch service is always open.
     `private`: the request came through the page's private link, so the closing time does not apply."""
-    now = now or datetime.now(_tz())
+    now = now or _now()
     if offer.get("paused"):
         return "paused"
     if offer.get("date"):
@@ -238,9 +307,13 @@ def offer_state(offer: dict, now: datetime | None = None, private: bool = False)
     return "open"
 
 
-def public_copy(offer: dict) -> dict:
-    """The offer as the public sees it: never the private link's code."""
-    return {k: v for k, v in offer.items() if k != "private_key"}
+def public_copy(offer: dict, now: datetime | None = None) -> dict:
+    """The offer as the public sees it: never the private link's code. An item on sale carries `price_now`, the price an
+    order placed this minute is charged (the server's clock decides, not the visitor's)."""
+    out = {k: v for k, v in offer.items() if k != "private_key"}
+    if any(isinstance(i, dict) and i.get("sale") for i in out.get("items") or []):
+        out["items"] = [{**i, "price_now": item_price(i, now)} if isinstance(i, dict) and i.get("sale") else i for i in out["items"]]
+    return out
 
 
 def stripe_key() -> str:
@@ -271,7 +344,7 @@ def slot_text(slot: dict) -> str:
 def open_dates(offer: dict, now: datetime | None = None, private: bool = False) -> list[dict]:
     """The next bookable days, in the business's local time, honouring the order cut-off. A one-off event (an offer with
     a `date`) has just that day, while it is open for orders."""
-    now = now or datetime.now(_tz())
+    now = now or _now()
     if offer.get("date"):
         if offer_state(offer, now, private) != "open":
             return []
@@ -309,8 +382,8 @@ def _stripe():
     return stripe
 
 
-def price_box(offer: dict, box: dict) -> dict:
-    """Validate one box against the offer and price it. Returns {item, for, summary, choices, price}."""
+def price_box(offer: dict, box: dict, now: datetime | None = None) -> dict:
+    """Validate one box against the offer and price it (at `now`, for an item on sale). Returns {item, for, summary, choices, price}."""
     item = next((i for i in offer["items"] if i["id"] == box.get("item_id")), None)
     if not item:
         raise HTTPException(422, "That menu item isn't available")
@@ -318,7 +391,7 @@ def price_box(offer: dict, box: dict) -> dict:
     if not label:
         raise HTTPException(422, "Give each box a name so it can be labelled")
     choices_in = box.get("choices") or {}
-    price = float(item.get("price") or 0)
+    price = item_price(item, now)
     choices, summary = {}, []
     for g in item.get("groups") or []:
         req = g.get("requires")
@@ -408,27 +481,53 @@ def _pretty_date(iso: str) -> str:
         return iso or ""
 
 
-def _collect_note(owner: User, order: PreOrder) -> str:
-    """The order page's own note about collecting (a pop-up: under your name, time and place announced), if it has one."""
+def _offer_of(owner: User, order: PreOrder) -> dict:
+    """The order page an order came from, as it is now ({} if the page has gone)."""
     try:
-        return str(find_offer(owner, order.offer_slug or "").get("collect_note") or "").strip()
+        return find_offer(owner, order.offer_slug or "")
     except HTTPException:
+        return {}
+
+
+def _collect_note(owner: User, order: PreOrder) -> str:
+    """The order page's own note about collecting (a pop-up: under your name, time and place announced), if it has one.
+    Not for a delivery order: it isn't being collected."""
+    if order.fulfilment == "delivery":
         return ""
+    return str(_offer_of(owner, order).get("collect_note") or "").strip()
+
+
+def _slot_now(owner: User, order: PreOrder) -> str:
+    """Where a collection order is collected from, read from the page as it is NOW, so a time slot announced after the
+    order was placed reaches the receipt and any update. Falls back to what was saved on the order."""
+    if order.fulfilment == "delivery" or not order.slot_id:
+        return order.slot_label
+    slot = next((s for s in _offer_of(owner, order).get("slots") or [] if s.get("id") == order.slot_id), None)
+    return slot_text(slot) if slot else order.slot_label
+
+
+def _delivery_note(owner: User, order: PreOrder, key: str, default: str) -> str:
+    if order.fulfilment != "delivery":
+        return ""
+    return str(((_offer_of(owner, order).get("delivery") or {}).get(key)) or default)
 
 
 def awaiting_emails(owner: User, order: PreOrder) -> dict:
     """The two 'awaiting your bank transfer' emails (customer + chef) for a bank-transfer order. Pure: no sending."""
     lines = "\n".join(f"- {b['for']}: {b['item']} ({b['summary']}) £{b['price']:.2f}" for b in order.boxes or [])
-    where = order.delivery_address if order.fulfilment == "delivery" else order.slot_label
+    where = order.delivery_address if order.fulfilment == "delivery" else _slot_now(owner, order)
     note = _collect_note(owner, order)
     where = f"{where}\n{note}" if note else where
+    confirm = str(_offer_of(owner, order).get("confirm_note") or "").strip() or (
+        "Your order is confirmed once we have sent a receipt of payment and the final collection or delivery details by WhatsApp.")
+    dnote = _delivery_note(owner, order, "awaiting_note", "")
     return {
         "customer": {
             "to": order.email,
             "subject": f"Your {order.offer_title} order for {_pretty_date(order.for_date)} (awaiting your bank transfer)",
             "body": f"Hi {order.customer_name},\n\nThank you for your order for {_pretty_date(order.for_date)}.\n\n{lines}\n\nTotal £{order.subtotal:.2f}\n{where}\n\n"
-                    f"Please send the bank transfer with your name as the reference. Your order is confirmed once we have sent a receipt of payment "
-                    f"and the final collection or delivery details by WhatsApp.",
+                    + (f"{dnote}\n\n" if dnote else "")
+                    + f"Please send the bank transfer with your name as the reference. {confirm}",
         },
         "chef": {
             "to": owner.email,
@@ -449,10 +548,11 @@ def receipt_emails(owner: User, order: PreOrder) -> dict:
     """The 'payment received' receipt (customer) + the paid-order note (chef). Pure: no sending."""
     pretty_date = _pretty_date(order.for_date)
     box_text = "\n".join(f"  • {b['for']}: {b['item']}, {b['summary']}{' [' + b['note'] + ']' if b.get('note') else ''} (£{b['price']:.2f})" for b in order.boxes or [])
-    where = order.slot_label + (f"\n  {order.delivery_address}" if order.delivery_address else "")
+    where = _slot_now(owner, order) + (f"\n  {order.delivery_address}" if order.delivery_address else "")
     note = _collect_note(owner, order)
     if note:
         where += f"\n{note}"
+    dnote = _delivery_note(owner, order, "receipt_note", "Delivery: we'll message you on WhatsApp to confirm the drop and the mileage fee.")
     biz = owner.business_name or owner.name
     title = f"{order.offer_title} pre-orders"
     return {
@@ -462,7 +562,7 @@ def receipt_emails(owner: User, order: PreOrder) -> dict:
             "body": f"Hi {order.customer_name},\n\nThank you, your payment has been received and your order is confirmed. This email is your receipt.\n\n"
                     f"When: {pretty_date}\nWhere: {where}\n\n{box_text}\n\nTotal paid: £{order.subtotal:.2f}\n"
                     + (f"Allergies noted: {order.allergies}\n" if order.allergies else "")
-                    + ("\nDelivery: we'll message you on WhatsApp to confirm the drop and the mileage fee.\n" if order.fulfilment == "delivery" else "")
+                    + (f"\n{dnote}\n" if dnote else "")
                     + f"\nOrder reference: {order.public_id}\nYour receipt (keep or print): {receipt_url(order)}\n\n{biz}",
         },
         "chef": {
@@ -645,7 +745,7 @@ def build_order(owner: User, payload: dict) -> PreOrder:
         address = (payload.get("delivery_address") or "").strip()[:400]
         if not address:
             raise HTTPException(422, "Give the delivery address and postcode")
-        slot_label = "Delivery (confirmed by WhatsApp)"
+        slot_label = str(offer["delivery"].get("label") or "Delivery (confirmed by WhatsApp)")[:200]
     else:
         fulfilment = "collection"
         slot = next((s for s in offer.get("slots") or [] if s["id"] == payload.get("slot_id")), None)
@@ -655,7 +755,8 @@ def build_order(owner: User, payload: dict) -> PreOrder:
     boxes_in = payload.get("boxes") or []
     if not boxes_in or len(boxes_in) > 20:
         raise HTTPException(422, "Add at least one box (and at most twenty)")
-    boxes = [price_box(offer, b) for b in boxes_in]
+    now = _now()                     # one moment for the whole order, so a sale can't end half way through it
+    boxes = [price_box(offer, b, now) for b in boxes_in]
     subtotal = round(sum(b["price"] for b in boxes), 2)
     return PreOrder(
         user_id=owner.id, public_id=secrets.token_hex(10), offer_slug=offer.get("slug") or "", offer_title=offer.get("title") or "",
@@ -841,8 +942,10 @@ def _page(db: Session, owner: User, offer: dict, main: bool) -> dict:
             "closes": str(offer.get("closes") or "")[:16], "closes_text": pub.get("closes_text", ""), "state": pub["state"],
             "pay": offer.get("pay", "card"), "payments": pub["payments"], "capacity": int(offer.get("capacity") or 0),
             "boxes_left": pub.get("boxes_left"), "paused": bool(offer.get("paused")),
-            "slot": (offer.get("slots") or [{}])[0], "collect_note": offer.get("collect_note") or "",
-            "items": [{"id": i["id"], "name": i["name"], "price": i.get("price") or 0} for i in offer.get("items") or []],
+            "slot": (offer.get("slots") or [{}])[0], "slots": list(offer.get("slots") or []), "collect_note": offer.get("collect_note") or "",
+            "items": [{"id": i["id"], "name": i["name"], "price": i.get("price") or 0, "price_now": item_price(i),
+                       "sale": i.get("sale") or None} for i in offer.get("items") or []],
+            "updates": list(offer.get("updates") or [])[-5:],
             "private_key": offer.get("private_key") or "", "private_state": offer_state(offer, private=True),
             "offer": public_copy(offer)}
 
@@ -923,6 +1026,20 @@ def save_page(slug: str, payload: dict = Body(...), db: Session = Depends(get_db
         if "time" in payload:
             slot["time"] = str(payload.get("time") or "").strip()[:60]
         cur["slots"] = [slot] + list(cur["slots"][1:])
+    if isinstance(payload.get("slots"), list) and cur.get("slots"):
+        # Several collection points (Christmas: W5 and SW15): each one's place and time, matched by its id.
+        given = {str(x.get("id")): x for x in payload["slots"] if isinstance(x, dict) and x.get("id")}
+        slots = []
+        for s in cur["slots"]:
+            s = dict(s)
+            g = given.get(str(s.get("id")))
+            if g:
+                if "place" in g:
+                    s["place"] = str(g.get("place") or "").strip()[:200]
+                if "time" in g:
+                    s["time"] = str(g.get("time") or "").strip()[:60]
+            slots.append(s)
+        cur["slots"] = slots
     if "collect_note" in payload:
         cur["collect_note"] = str(payload.get("collect_note") or "").strip()[:600]
     if is_main:
@@ -949,6 +1066,90 @@ def add_page(payload: dict = Body(...), db: Session = Depends(get_db), user: Use
     owner.preorder_offers = extras
     db.commit()
     return _page(db, owner, extras[-1], False)
+
+
+def update_email(owner: User, order: PreOrder, subject: str, message: str) -> dict:
+    """One customer's copy of an update about their order: the message, then their own order line (where they collect,
+    read from the page as it is now, so a newly set time slot shows). Pure: no sending."""
+    first = (order.customer_name or "").strip().split(" ")[0] or "there"
+    where = f"{order.slot_label}: {order.delivery_address}" if order.fulfilment == "delivery" else _slot_now(owner, order)
+    biz = owner.business_name or owner.name
+    return {"to": order.email, "subject": subject,
+            "body": f"Hi {first},\n\n{message.strip()}\n\nYour order: {order.offer_title} · {_pretty_date(order.for_date)}\n"
+                    f"{where}\nReference {order.public_id}\n\n{biz}"}
+
+
+def _send_all(mails: list[dict]) -> None:
+    """Send a list of emails one after another (the email service takes a couple a second), off the request."""
+    for n, m in enumerate(mails):
+        if n:
+            time.sleep(0.6)
+        mailer.send_email_sync(m["to"], m["subject"], m["body"])
+
+
+@router.post("/offers/{slug}/email")
+def email_customers(slug: str, payload: dict = Body(...), db: Session = Depends(get_db), user: User = Depends(require_plan(2))):
+    """Email everyone who has ordered from one order page: a time slot announced, a change of plan. One email per
+    customer address, to paid orders and (unless include_waiting is false) bank-transfer orders still waiting for their
+    money. `preview: true` says who it would go to and shows the first email, sending nothing. The owner gets a copy."""
+    if user.role == "staff":
+        raise HTTPException(403, "Only the business owner can email customers")
+    owner = db.get(User, ws_id(user))
+    offer = next((o for o in all_offers(owner) if (o.get("slug") or "") == slug), None)
+    if not offer:
+        raise HTTPException(404, "That order page isn't here")
+    message = str(payload.get("message") or "").strip()[:5000]
+    if not message:
+        raise HTTPException(422, "Write the update first")
+    subject = str(payload.get("subject") or "").strip()[:150] or f"An update on your {offer.get('title') or 'order'} order"
+    waiting = payload.get("include_waiting", True) is not False
+    rows = (db.query(PreOrder).filter(PreOrder.user_id == owner.id, PreOrder.offer_slug == (offer.get("slug") or ""))
+            .order_by(PreOrder.created_at.asc()).all())
+    seen, mails = set(), []
+    for o in rows:
+        live = o.status in ("paid", "collected") or (waiting and o.status == "pending_payment" and o.pay_method == "bank")
+        key = (o.email or "").strip().lower()
+        if live and key and key not in seen:
+            seen.add(key)
+            mails.append(update_email(owner, o, subject, message))
+    out = {"count": len(mails), "to": [m["to"] for m in mails], "subject": subject, "sample": mails[0] if mails else None}
+    if payload.get("preview"):
+        return {**out, "preview": True}
+    if not mails:
+        raise HTTPException(422, "Nobody has ordered from this page yet, so there is no one to email.")
+    if not mailer.email_enabled():
+        raise HTTPException(503, "Email isn't switched on for the server yet, so nothing was sent.")
+    copy_to_owner = {"to": owner.email, "subject": f"[Sent to {len(mails)} customer{'' if len(mails) == 1 else 's'}] {subject}",
+                     "body": f"This update went to {len(mails)} customer{'' if len(mails) == 1 else 's'} of {offer.get('title')}:\n"
+                             + "\n".join(m["to"] for m in mails) + "\n\nThe first one read:\n\n" + mails[0]["body"]}
+    threading.Thread(target=_send_all, args=(mails + [copy_to_owner],), daemon=True).start()
+    log = list(offer.get("updates") or [])[-9:] + [{"at": datetime.now(timezone.utc).replace(tzinfo=None).isoformat(timespec="minutes"),
+                                                    "subject": subject, "count": len(mails)}]
+    if (offer_for(owner).get("slug") or "") == slug:
+        if (owner.preorder_offer or {}).get("items"):   # a starter-template main page isn't saved just to log this
+            owner.preorder_offer = {**owner.preorder_offer, "updates": log}
+    else:
+        owner.preorder_offers = [{**o, "updates": log} if isinstance(o, dict) and o.get("slug") == slug else o
+                                 for o in (owner.preorder_offers or [])]
+    db.commit()
+    return {**out, "sent": len(mails)}
+
+
+def _owner_page(extras: list[dict], template: dict, keep_keys: tuple, push_keys: tuple) -> bool:
+    """Put one of the owner's own order pages on her account (until its day has passed), or push a newer `rev` of its
+    menu onto her saved copy once, keeping what she has set herself. Mutates `extras`; True when something changed."""
+    idx = next((i for i, o in enumerate(extras) if o.get("slug") == template["slug"]), None)
+    if idx is None:
+        if template["date"] >= _now().date().isoformat():
+            extras.append(copy.deepcopy(template))
+            return True
+        return False
+    if int(extras[idx].get("rev") or 1) < int(template.get("rev") or 1):
+        cur = extras[idx]
+        extras[idx] = {**cur, **{k: copy.deepcopy(template[k]) for k in push_keys if k in template},
+                       **{k: cur[k] for k in keep_keys if k in cur}}
+        return True
+    return False
 
 
 def apply_owner_offers(db: Session) -> bool:
@@ -981,6 +1182,12 @@ def apply_owner_offers(db: Session) -> bool:
             upd["collect_note"] = SOULFOOD_OFFER["collect_note"]
         extras[idx] = {**cur, **upd}
         owner.preorder_offers = extras
+        changed = True
+    # Christmas with The Creatiste Catering: her slots (place, time), payment choice, box limit, pause and notes are kept.
+    if _owner_page(extras, CHRISTMAS_OFFER,
+                   keep_keys=("slots", "pay", "capacity", "paused", "collect_note", "private_key", "updates"),
+                   push_keys=("items", "closes", "date", "allergens_note", "confirm_note", "delivery", "rev")):
+        owner.preorder_offers = list(extras)
         changed = True
     main = dict(owner.preorder_offer or {})
     if "pay" not in main:

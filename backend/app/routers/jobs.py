@@ -5,7 +5,8 @@ booking in step with it (routers/finance.py sync-booking); this module gives tha
 
   * the day(s) itself: one day, or several when a package covers more than one (e.g. three days a week);
   * the work before it, from the chef's service setup: e.g. "Shop, any day from 7 days before to the day before".
-    Each step starts with one unplanned session; the chef picks the day and types the time (and can add more runs).
+    Each step starts on a suggested day (the last working day of that window). The chef can give any step any day, on the
+    invoice itself (invoices.service_steps) or on the calendar; the two are kept in step (apply_invoice / write_back).
 
 How each service runs lives in users.job_setup (Calendar → Your services). Any chef can change it; unsaved services get a
 starting template from a few generic categories (meal prep delivered, in-home cooking, events & catering, same-day orders).
@@ -35,7 +36,8 @@ router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 JOB_STATUSES = ("quoted", "confirmed", "in_prep", "completed")
 TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
-MAX_BEFORE = 30
+MAX_BEFORE = 30     # the furthest a step's suggested window reaches back from its job (Your services → "from")
+STEP_REACH = 366    # a day picked for a step can be any day up to a year before its job (plan_session allows it)
 
 
 def _step(kind: str, name: str, on: bool, frm: int, to: int) -> dict:
@@ -345,28 +347,35 @@ def add_hours(start: str, hours: float) -> str:
     return f"{mins // 60:02d}:{mins % 60:02d}"
 
 
+def _plus(day: str, n: int) -> str:
+    return (_date.fromisoformat(day) + timedelta(days=n)).isoformat()
+
+
 def ensure_plan(db: Session, owner: User, bk: Booking, setup: dict | None = None, *, service: str | None = None,
                 package: str | None = None, days: list[str] | None = None) -> dict:
-    """Give a booking its plan, or bring it in step with its day(s) and service. Returns {changed, cleared}.
+    """Give a booking its plan, or bring it in step with its day(s) and service. Returns {changed, cleared, shifted}.
 
     Every shop / prep session always has a day, so nothing hides off the calendar: until the chef picks one it sits on a
-    suggested day (`auto`: the last working day of its window) and follows the job if that moves. A session the chef placed
-    herself that no longer fits its window (the day moved) goes back to the suggested day (counted in `cleared`)."""
+    suggested day (`auto`: the last working day of its window) and follows the job if that moves. A day the chef picked
+    herself can be any date (her days change job to job); when the job itself moves, it moves with it by the same number of
+    days, so the spacing she chose is kept (counted in `shifted`; `cleared` stays for older callers and is always 0)."""
     if not _valid_day(bk.date):
-        return {"changed": False, "cleared": 0}
+        return {"changed": False, "cleared": 0, "shifted": 0}
     from .diary import rules_for
 
     work = rules_for(owner)["work_days"]
     setup = setup or setup_for(db, owner)
     plan = dict(bk.job_plan or {})
     svc = service_of(setup, bk, service)
+    old_days = [d for d in plan.get("days") or [] if _valid_day(d)]
     if days:
         new_days = sorted({d for d in days if _valid_day(d)}) or [bk.date]
     else:
-        new_days = [d for d in plan.get("days") or [] if _valid_day(d)] or [bk.date]
+        new_days = old_days or [bk.date]
         if new_days[0] != bk.date:  # the booking was moved somewhere else: the other package days move with it
             delta = _date.fromisoformat(bk.date) - _date.fromisoformat(new_days[0])
             new_days = [(_date.fromisoformat(d) + delta).isoformat() for d in new_days]
+    moved = (_date.fromisoformat(new_days[0]) - _date.fromisoformat(old_days[0])).days if (plan.get("built") and old_days) else 0
     rebuild = not plan.get("built") or svc["name"].lower() != (plan.get("service") or "").lower()
     if rebuild:
         old = plan.get("steps") or []
@@ -379,13 +388,16 @@ def ensure_plan(db: Session, owner: User, bk: Booking, setup: dict | None = None
             steps.append({"kind": s["kind"], "name": s["name"], "from": s["from"], "to": s["to"], "sessions": sessions})
     else:
         steps = [{**st, "sessions": [dict(x) for x in st.get("sessions") or []] or [{"day": "", "time": ""}]} for st in plan.get("steps") or []]
-    cleared = 0
+    shifted = 0
     for st in steps:
         a, b = window(new_days[0], st)
         for s in st["sessions"]:
-            if s.get("day") and not s.get("auto") and not (a <= s["day"] <= b):
+            if s.get("day") and not s.get("auto") and not _valid_day(s["day"]):
                 s.update(day="", time="")
-                cleared += 1
+            if moved and s.get("day") and not s.get("auto"):
+                s["day"] = _plus(s["day"], moved)
+                s.pop("sent", None)
+                shifted += 1
             if not s.get("day") or s.get("auto"):
                 want = suggest_day((a, b), work)
                 if s.get("day") != want:
@@ -395,12 +407,111 @@ def ensure_plan(db: Session, owner: User, bk: Booking, setup: dict | None = None
            "steps": steps, "built": True, "sent": list(plan.get("sent") or [])}
     if new != plan:
         bk.job_plan = new
-        return {"changed": True, "cleared": cleared}
-    return {"changed": False, "cleared": cleared}
+        return {"changed": True, "cleared": 0, "shifted": shifted}
+    return {"changed": False, "cleared": 0, "shifted": shifted}
+
+
+# ───────────────────────────── the days picked on an invoice ─────────────────────────────
+def clean_steps(raw) -> dict | None:
+    """An invoice's picked shop / prep days, tidied. None when the invoice has never picked any (so it has no say)."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("steps"), list):
+        return None
+    steps = []
+    for st in raw["steps"][:8]:
+        if not isinstance(st, dict):
+            continue
+        name = str(st.get("name") or "").strip()[:40]
+        if not name:
+            continue
+        sessions = []
+        for s in (st.get("sessions") or [])[:10]:
+            if isinstance(s, dict):
+                day, t = str(s.get("day") or "")[:10], str(s.get("time") or "")[:5]
+                sessions.append({"day": day if _valid_day(day) else "", "time": t if (TIME_RE.match(t) and _valid_day(day)) else ""})
+        steps.append({"kind": st.get("kind") if st.get("kind") in ("shop", "prep", "custom") else "custom", "name": name,
+                      "sessions": sessions or [{"day": "", "time": ""}]})
+    anchor = str(raw.get("anchor") or "")[:10]
+    return {"anchor": anchor if _valid_day(anchor) else "", "steps": steps}
+
+
+def invoice_steps(inv: Invoice, first_day: str) -> list[dict] | None:
+    """The days this invoice picked for its job's steps. If its service day has moved since they were picked (on the
+    calendar, by Mise, by a tidy-up) they move by the same number of days, so the spacing she chose is kept."""
+    data = clean_steps(inv.service_steps)
+    if data is None:
+        return None
+    anchor = data["anchor"]
+    if _valid_day(anchor) and _valid_day(first_day) and anchor != first_day:
+        delta = (_date.fromisoformat(first_day) - _date.fromisoformat(anchor)).days
+        for st in data["steps"]:
+            for s in st["sessions"]:
+                if s["day"]:
+                    s["day"] = _plus(s["day"], delta)
+    if _valid_day(first_day):
+        data["anchor"] = first_day
+    if data != inv.service_steps:
+        inv.service_steps = data
+    return data["steps"]
+
+
+def _step_key(st: dict) -> tuple[str, str]:
+    return (st.get("kind") or "custom", (st.get("name") or "").strip().lower())
+
+
+def apply_steps(db: Session, owner: User, bk: Booking, chosen: list[dict], setup: dict | None = None) -> bool:
+    """Put the days an invoice picked onto its job. A blank day goes (back) to the suggested day; steps the invoice doesn't
+    mention keep what they have; a day and time that didn't change keep their 'reminder sent' mark."""
+    plan = _steps_copy(bk)
+    picked = {_step_key(c): c for c in chosen}
+    changed = False
+    for st in plan.get("steps") or []:
+        c = picked.get(_step_key(st))
+        if c is None:
+            continue
+        old = st.get("sessions") or []
+        sessions = []
+        for i, cs in enumerate(c["sessions"][:10]):
+            prev = old[i] if i < len(old) else {}
+            if cs["day"]:
+                s = {"day": cs["day"], "time": cs["time"]}
+                if prev.get("sent") and not prev.get("auto") and prev.get("day") == s["day"] and prev.get("time", "") == s["time"]:
+                    s["sent"] = prev["sent"]
+            elif prev.get("auto"):
+                s = dict(prev)
+            else:
+                s = {"day": "", "time": ""}
+            sessions.append(s)
+        if sessions != old:
+            st["sessions"] = sessions
+            changed = True
+    if changed:
+        bk.job_plan = plan
+        ensure_plan(db, owner, bk, setup)
+    return changed
+
+
+def plan_steps(bk: Booking) -> dict:
+    """A job's step days in the invoice's shape (suggested days written as blank), for keeping its invoice in step."""
+    days = plan_days(bk)
+    return {"anchor": days[0] if days else "", "steps": [
+        {"kind": st.get("kind") or "custom", "name": st.get("name") or "",
+         "sessions": [{"day": "", "time": ""} if s.get("auto") else {"day": s.get("day", ""), "time": s.get("time", "")}
+                      for s in st.get("sessions") or []]}
+        for st in (bk.job_plan or {}).get("steps") or []]}
+
+
+def write_back(db: Session, owner: User, bk: Booking) -> None:
+    """Days changed on the calendar (or by Mise) go back onto the invoice behind the job, so opening the invoice shows
+    them and saving it again doesn't undo them."""
+    data = plan_steps(bk)
+    for inv in db.query(Invoice).filter(Invoice.user_id == owner.id, Invoice.booking_id == bk.id, Invoice.service_date != "").all():
+        if inv.service_steps != data:
+            inv.service_steps = data
 
 
 def apply_invoice(db: Session, owner: User, bk: Booking, inv: Invoice) -> None:
-    """Called from invoice sync: the invoice's service, package, day(s) and start time decide the job's plan."""
+    """Called from invoice sync: the invoice's service, package, day(s), start time and any shop / prep days picked on it
+    decide the job's plan. An invoice that never picked step days (all invoices made before that existed) changes none."""
     setup = setup_for(db, owner)
     svc = service_of(setup, bk, inv.service_type or None)
     pkg = package_of(svc, inv.service_package)
@@ -418,6 +529,45 @@ def apply_invoice(db: Session, owner: User, bk: Booking, inv: Invoice) -> None:
         elif bk.end_time and bk.end_time <= bk.start_time:
             bk.end_time = ""
     ensure_plan(db, owner, bk, setup, service=inv.service_type or None, package=inv.service_package or "", days=days or None)
+    chosen = invoice_steps(inv, plan_days(bk)[0] if plan_days(bk) else "")
+    if chosen is not None:
+        apply_steps(db, owner, bk, chosen, setup)
+
+
+def apply_invoice_days(db: Session, owner: User, bk: Booking, inv: Invoice) -> None:
+    """For a job with more than one invoice (one made again from the job, a deposit and the rest): the shop / prep / other
+    days and the time picked on this invoice go onto the job, while its day(s), service, package and price stay as they
+    are; the job's other invoices then show the same days, so opening and saving any of them never undoes this one."""
+    setup = setup_for(db, owner)
+    ensure_plan(db, owner, bk, setup)
+    if TIME_RE.match(inv.service_time or "") and inv.service_time != bk.start_time:
+        pkg = package_of(service_of(setup, bk), (bk.job_plan or {}).get("package", ""))
+        bk.start_time = inv.service_time
+        if pkg:
+            bk.end_time = add_hours(inv.service_time, pkg["hours"])
+        elif bk.end_time and bk.end_time <= bk.start_time:
+            bk.end_time = ""
+    chosen = invoice_steps(inv, plan_days(bk)[0] if plan_days(bk) else "")
+    if chosen is not None:
+        apply_steps(db, owner, bk, chosen, setup)
+    write_back(db, owner, bk)
+
+
+def job_where(db: Session, owner: User, bk: Booking) -> dict:
+    """Where a job sits in the Diary: its day(s) and the day of each shop / prep / other step, named as the Diary names them
+    (a batch job's prep is its cook). The invoice editor says this back after saving, so a missing day is seen at once."""
+    setup = setup_for(db, owner)
+    svc = service_of(setup, bk)
+    steps = []
+    for st in (bk.job_plan or {}).get("steps") or []:
+        label = "Cook" if st.get("kind") == "prep" and svc.get("category") == "delivered" else st.get("name") or ""
+        for s in st.get("sessions") or []:
+            if _valid_day(s.get("day") or ""):
+                steps.append({"kind": st.get("kind") or "custom", "label": label, "day": s["day"], "time": s.get("time") or "",
+                              "auto": bool(s.get("auto"))})
+    steps.sort(key=lambda s: (s["day"], s["time"] or "99:99"))
+    return {"job_id": bk.id, "status": bk.status, "day_label": svc.get("day_label") or "", "days": plan_days(bk),
+            "time": bk.start_time if TIME_RE.match(bk.start_time or "") else "", "steps": steps}
 
 
 # ───────────────────────────── reading jobs ─────────────────────────────
@@ -461,6 +611,37 @@ def _jobs_between(db: Session, uid: int, lo: str, hi: str) -> list[Booking]:
             .order_by(Booking.date.asc()).all())
 
 
+def picked_between(bk: Booking, lo: str, hi: str) -> bool:
+    """Has this job a day picked for one of its steps (not a suggested one) from `lo` to `hi`?"""
+    return any(lo <= (s.get("day") or "") <= hi and not s.get("auto")
+               for st in (bk.job_plan or {}).get("steps") or [] for s in st.get("sessions") or [])
+
+
+def jobs_touching(db: Session, uid: int, lo: str, hi: str) -> list[Booking]:
+    """The jobs with a day, or a shop / prep / other step day, from `lo` to `hi`. Every job starting up to a month after
+    `hi` comes back (its suggested days can fall in the range); one starting later only when a day picked for one of its
+    steps does: a picked day can be any day before its job, so a prep day chosen weeks ahead still shows on that day."""
+    lo_d, hi_d = _date.fromisoformat(lo), _date.fromisoformat(hi)
+    near = _jobs_between(db, uid, (lo_d - timedelta(days=7)).isoformat(), (hi_d + timedelta(days=MAX_BEFORE + 1)).isoformat())
+    far = _jobs_between(db, uid, (hi_d + timedelta(days=MAX_BEFORE + 2)).isoformat(), (hi_d + timedelta(days=STEP_REACH)).isoformat())
+    return near + [bk for bk in far if picked_between(bk, lo, hi)]
+
+
+def pay_states(db: Session, uid: int, bookings: list[Booking]) -> dict[int, str]:
+    """'paid' or 'unpaid' for each job, for the calendar's colours: paid once every invoice on it is paid. A job with no
+    invoice counts as paid only when the chef said it needs none, or it's a website pre-order day (paid when ordered)."""
+    ids = [b.id for b in bookings]
+    if not ids:
+        return {}
+    seen: dict[int, bool] = {}
+    for n in range(0, len(ids), 500):   # in batches, so years of bookings never hit the database's limit on one query
+        for bid, status in (db.query(Invoice.booking_id, Invoice.status)
+                            .filter(Invoice.user_id == uid, Invoice.booking_id.in_(ids[n:n + 500]), Invoice.status != "void").all()):
+            seen[bid] = seen.get(bid, True) and status == "paid"
+    return {b.id: ("paid" if seen[b.id] else "unpaid") if b.id in seen
+            else ("paid" if (b.no_invoice or b.event_type == "Pre-order") else "unpaid") for b in bookings}
+
+
 def invoice_for(db: Session, uid: int, bk: Booking) -> Invoice | None:
     return (db.query(Invoice).filter(Invoice.user_id == uid, Invoice.booking_id == bk.id, Invoice.status != "void")
             .order_by(Invoice.id.desc()).first())
@@ -487,6 +668,7 @@ def job_detail(db: Session, owner: User, bk: Booking, setup: dict | None = None)
     pkg = package_of(svc, plan.get("package", ""))
     return {
         "id": bk.id, "title": bk.title, "who": who_of(bk, names), "status": bk.status, "date": bk.date, "days": days,
+        "pay": pay_states(db, owner.id, [bk]).get(bk.id, "unpaid"),
         "start_time": start, "end_time": end, "service": svc["name"], "category": svc["category"], "day_label": svc["day_label"],
         "package": plan.get("package", ""), "package_days": pkg["days"] if pkg else 1, "sub": sub_of(svc, bk), "steps": steps,
         "preorder": bk.event_type == "Pre-order", "event_type": bk.event_type, "guest_count": bk.guest_count,
@@ -516,7 +698,7 @@ def calendar_days(db: Session, owner: User, start: _date, end: _date, *, today: 
     setup = setup_for(db, owner)
     rules = rules_for(owner)
     names = _names(db, uid)
-    jobs = _jobs_between(db, uid, (start - timedelta(days=7)).isoformat(), (end + timedelta(days=MAX_BEFORE + 1)).isoformat())
+    jobs = jobs_touching(db, uid, start.isoformat(), end.isoformat())
     upcoming = _jobs_between(db, uid, today.isoformat(), (today + timedelta(days=120)).isoformat())
     seen = {}
     for bk in jobs + upcoming:
@@ -525,6 +707,7 @@ def calendar_days(db: Session, owner: User, start: _date, end: _date, *, today: 
             ensure_plan(db, owner, bk, setup)
     db.commit()
     svc_of = {bid: service_of(setup, bk) for bid, bk in seen.items()}
+    pay = pay_states(db, uid, list(seen.values()))
     holds = _live_holds(db, uid, start.isoformat(), end.isoformat())
     blocks = db.query(DiaryBlock).filter(DiaryBlock.user_id == uid).all()
     t_iso = today.isoformat()
@@ -550,7 +733,8 @@ def calendar_days(db: Session, owner: User, start: _date, end: _date, *, today: 
             if iso in plan_days(bk):
                 s, e = _times(svc, bk)
                 entries.append({"kind": "day", "time": s, "end": e, "label": svc["day_label"], "who": who, "sub": sub_of(svc, bk),
-                                "job_id": bk.id, "status": bk.status})
+                                "job_id": bk.id, "status": bk.status, "pay": pay.get(bk.id, "unpaid"),
+                                "preorder": bk.event_type == "Pre-order"})
             for si, st in enumerate((bk.job_plan or {}).get("steps") or []):
                 for ii, se in enumerate(st.get("sessions") or []):
                     if se.get("day") == iso:
@@ -664,7 +848,8 @@ def _steps_copy(bk: Booking) -> dict:
 
 @router.patch("/{job_id}/session")
 def plan_session(job_id: int, payload: dict = Body(...), db: Session = Depends(get_db), user: User = Depends(require_active)):
-    """Put a shop / prep session on a day (and optionally a time): {si, ii, day, time}. A blank day unplans it."""
+    """Put a shop / prep session on a day (and optionally a time): {si, ii, day, time}. Any day will do: the service's
+    window only decides the suggested day. A blank day puts it back on the suggested day."""
     owner, bk = _job(db, user, job_id)
     ensure_plan(db, owner, bk)
     plan = _steps_copy(bk)
@@ -681,14 +866,14 @@ def plan_session(job_id: int, payload: dict = Body(...), db: Session = Depends(g
     if day:
         if not _valid_day(day):
             raise HTTPException(422, "Pick a day")
-        a, b = window(plan_days(bk)[0], st)
-        if not (a <= day <= b):
-            raise HTTPException(422, f"Pick a day between {a} and {b}")
+        if abs((_date.fromisoformat(day) - _date.fromisoformat(plan_days(bk)[0])).days) > 366:
+            raise HTTPException(422, "Pick a day within a year of the job")
     sess.pop("sent", None)
     sess.pop("auto", None)
     sess.update(day=day, time=t if day else "")   # a blank day goes back to the suggested day (ensure_plan below)
     bk.job_plan = plan
     ensure_plan(db, owner, bk)
+    write_back(db, owner, bk)
     db.commit()
     return job_detail(db, owner, bk)
 
@@ -707,6 +892,7 @@ def add_session(job_id: int, payload: dict = Body(...), db: Session = Depends(ge
     plan["steps"][si]["sessions"].append({"day": "", "time": ""})
     bk.job_plan = plan
     ensure_plan(db, owner, bk)
+    write_back(db, owner, bk)
     db.commit()
     return job_detail(db, owner, bk)
 
@@ -726,6 +912,7 @@ def remove_session(job_id: int, si: int, ii: int, db: Session = Depends(get_db),
         sessions.pop(ii)
     bk.job_plan = plan
     ensure_plan(db, owner, bk)
+    write_back(db, owner, bk)
     db.commit()
     return job_detail(db, owner, bk)
 
@@ -737,7 +924,7 @@ def update_job(job_id: int, payload: dict = Body(...), db: Session = Depends(get
     setup = setup_for(db, owner)
     ensure_plan(db, owner, bk, setup)
     invoices = db.query(Invoice).filter(Invoice.user_id == owner.id, Invoice.booking_id == bk.id).all()
-    cleared = 0
+    cleared = shifted = 0
     if "date" in payload:
         day = str(payload.get("date") or "")[:10]
         if not _valid_day(day):
@@ -747,11 +934,12 @@ def update_job(job_id: int, payload: dict = Body(...), db: Session = Depends(get
         if bk.event_type == "Pre-order":
             raise HTTPException(422, "Pre-order days follow the orders themselves.")
         bk.date = day
-        cleared = ensure_plan(db, owner, bk, setup, days=[day])["cleared"]
+        shifted = ensure_plan(db, owner, bk, setup, days=[day])["shifted"]
         for inv in invoices:
             if inv.service_date:
                 inv.service_date = day
                 inv.service_days = []
+        write_back(db, owner, bk)
     if "start" in payload:
         t = str(payload.get("start") or "").strip()[:5]
         if t and not TIME_RE.match(t):
@@ -767,7 +955,7 @@ def update_job(job_id: int, payload: dict = Body(...), db: Session = Depends(get
             if inv.service_date:
                 inv.service_time = t
     db.commit()
-    return {**job_detail(db, owner, bk), "cleared": cleared}
+    return {**job_detail(db, owner, bk), "cleared": cleared, "shifted": shifted}
 
 
 # ───────────────────────────── phone calendar (ICS) ─────────────────────────────
@@ -778,6 +966,7 @@ def feed_events(db: Session, owner: User) -> tuple[list[dict], set[int]]:
     names = _names(db, owner.id)
     today = _date.today()
     rows = _jobs_between(db, owner.id, (today - timedelta(days=90)).isoformat(), (today + timedelta(days=400)).isoformat())
+    pay = pay_states(db, owner.id, rows)
     out, covered = [], set()
     for bk in rows:
         ensure_plan(db, owner, bk, setup)
@@ -789,22 +978,25 @@ def feed_events(db: Session, owner: User) -> tuple[list[dict], set[int]]:
         who = who_of(bk, names)
         start, end = _times(svc, bk)
         status = "CONFIRMED" if bk.status in ("confirmed", "in_prep", "completed") else "TENTATIVE"
+        # `type` is the calendar colour it belongs to (one phone calendar per colour, see routers/calendar_feed.py).
+        day_type = "preorder" if bk.event_type == "Pre-order" else pay.get(bk.id, "unpaid")
         for n, d in enumerate(days):
             out.append({"uid": f"booking-{bk.id}" + ("" if n == 0 else f"-{d}"), "summary": f"{svc['day_label']} · {who}", "date": d,
                         "start": start, "end": end, "desc": sub_of(svc, bk), "status": status, "location": bk.venue_name or bk.venue_address or "",
-                        "stamp": bk.updated_at})
+                        "stamp": bk.updated_at, "type": day_type})
         for si, st in enumerate((bk.job_plan or {}).get("steps") or []):
             a, b = window(days[0], st)
+            kind = st.get("kind") if st.get("kind") in ("shop", "prep") else "custom"
             for ii, se in enumerate(st.get("sessions") or []):
                 if se.get("day"):
                     t = se.get("time", "")
                     out.append({"uid": f"step-{bk.id}-{si}-{ii}", "summary": f"{st['name']} · {who}", "date": se["day"], "start": t,
                                 "end": add_hours(t, 1) if t else "", "desc": f"For {svc['name']} on {days[0]}", "status": status,
-                                "location": "", "stamp": bk.updated_at})
+                                "location": "", "stamp": bk.updated_at, "type": kind})
                 elif setup["remind_unplanned"] and days[0] >= today.isoformat():
                     out.append({"uid": f"plan-{bk.id}-{si}-{ii}", "summary": f"To plan: {st['name'].lower()} for {who}", "date": b,
                                 "start": "", "end": "", "desc": f"Last day to {st['name'].lower()} for {svc['name']} on {days[0]}. Plan it in Command.",
-                                "status": "TENTATIVE", "location": "", "stamp": bk.updated_at})
+                                "status": "TENTATIVE", "location": "", "stamp": bk.updated_at, "type": kind})
     db.commit()
     return out, covered
 
@@ -836,9 +1028,13 @@ def run_reminders(db: Session, now: datetime | None = None) -> int:
         return 0
     today = now.date()
     t_iso, tomorrow = today.isoformat(), (today + timedelta(days=1)).isoformat()
-    rows = (db.query(Booking).filter(Booking.user_id.in_(owner_ids), Booking.status.in_(("quoted", "confirmed", "in_prep")),
-                                     Booking.date >= (today - timedelta(days=7)).isoformat(),
+    live = (Booking.user_id.in_(owner_ids), Booking.status.in_(("quoted", "confirmed", "in_prep")))
+    rows = (db.query(Booking).filter(*live, Booking.date >= (today - timedelta(days=7)).isoformat(),
                                      Booking.date <= (today + timedelta(days=MAX_BEFORE + 1)).isoformat()).all())
+    # Jobs further off with a step day picked for today (a prep day chosen weeks ahead) get their reminder too.
+    rows += [bk for bk in db.query(Booking).filter(*live, Booking.date > (today + timedelta(days=MAX_BEFORE + 1)).isoformat(),
+                                                   Booking.date <= (today + timedelta(days=STEP_REACH)).isoformat()).all()
+             if picked_between(bk, t_iso, t_iso)]
     owners: dict[int, User] = {}
     setups: dict[int, dict] = {}
     names: dict[int, dict] = {}
