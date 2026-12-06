@@ -348,6 +348,23 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   clean, the backend loads, the suites above.
 - **No version bump** (standing rule).
 
+### Receipts restored in the new Command (2026-12-06)
+- **Her words:** "You've removed send receipts to clients on invoices. I wanted my features to be kept the same." The new Money page
+  (`next/Money.jsx`) listed invoices without the classic Finance row button, so "Confirm paid + receipt" was only reachable through
+  "Takings, expenses and quotes" → the classic Invoices tab.
+- **One shared flow:** `receiptpreview.jsx` now exports `useInvoiceReceipt({onDone})` → `{start(inv, clientName), modal, busyId}` (GET
+  `/invoices/{id}/receipt-preview` → `DocPreview` in `PreviewModal` → POST `/invoices/{id}/receipt`), plus `receiptLabel(inv)` and
+  `canReceipt(inv)` (not void, not an uploaded PDF: `file_url` or Money's `file` flag). Used by the classic Finance list (same labels,
+  titles, confirm wording as before), **every Money row** (`[data-send-receipt=<id>]`, wraps under the row on a phone), and **the invoice
+  editor footer** (`[data-editor-receipt]`, so it's on Job / client / Today / Money invoices too: it saves what's on screen first, then
+  opens the preview; confirm closes the editor via `onSaved`). `/app/money?receipt=<id>` opens the preview (and `?invoice=` the editor),
+  then clears the address. The switchable "Receipts" tool in `next/modules.js` still gates nothing: the button always shows on invoices
+  (her ask: keep the feature as it was).
+- **Verified:** Playwright `scratchpad/rcpt/e2e.cjs` 34/35 (the miss = the startup weekly-backup email counted by the test, not a receipt):
+  buttons per status, preview shows the real receipt document + client email, nothing marked/sent before confirm, confirm marks paid + emails,
+  paid → Send receipt, no email → "Mark paid (nothing to send)", Not yet changes nothing, editor saves the edit then sends, uploaded PDF has
+  no button, deep link, client page invoice, classic list unchanged, phone 390 no sideways scroll, zero page errors. FAQ (rule #3) updated.
+
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
 - **Her words:** "My cook days shop days etc always change. I like how my existing invoices features are set up please keep all
   those features. I don't mind if the layout changes… Also I want the start typing auto populate recommendations… The only changes
