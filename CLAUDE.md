@@ -152,7 +152,7 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
     and days picked weeks ahead both work now; a day of your own like "Cook" gets a List button with the job's prep list.
 
 ### Ninth batch (2026-12-08) — "I also now can't see my total turnover overall or other money elements"
-Built + verified on branch `claude/creative-platform-scan-03hsi4`, **NOT merged yet (needs her word)**. See the third follow-on under the 3 Dec session.
+Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 8 Dec 2026 ("Merge")**. See the third follow-on under the 3 Dec session.
 37. ✅ **Money shows the money again**: turnover all time / this year / this month (paid invoices + order pages + date deposits), owed,
     profit after spent, month by month (year switch, table), by service, spent by category + every expense, every invoice (no 60 cap),
     the 6 Dec receipt button kept on every row (a receipt now also moves the job to booked), spreadsheet downloads; a Money chip on Today.
@@ -412,6 +412,13 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   errors, light theme checked by screenshot. Regressions: test_next 51, test_days 56, test_daylists 46, test_invdays 32, next_e2e 76, dl_e2e 53,
   pat_e2e 31 (one check was date drift: on Tue 8 Dec Patricia's suggested shop day falls on her cook day, so her chip reads "Shop, Cook"; loosened).
 - **Harness lessons:** the classic `Modal` has no `role="dialog"` (select `div.fixed.inset-0.z-50`); `pat_run.sh` lost its execute bit (run with bash).
+- **After the merge with main:** `money_e2e` **51/51** on the merged code (receipt buttons are the shared ones, `[data-send-receipt]`, every
+  non-PDF row; a receipt on a pencilled draft with a day + client moves its booking quoted → confirmed), the editor's own receipt button
+  (`scratchpad/rcpt_editor_check.js`) 5/5, next_e2e 76, dl_e2e 53, pat_e2e 31; no backend file came in with the merge.
+- **MERGED to `main` on 8 Dec 2026 ("Merge")**: main had moved (2a3235d receipts, 8a122d1 Clean Dream reel), so `origin/main` was merged into
+  the branch (0dd6764) and main fast-forwarded to the branch. Pre-merge: `npm run build` clean, the backend loads, the suites above.
+- **For Ellice:** after the deploy, Money (More → Money, or the Money button on Today) leads with the turnover. If the old page shows on the
+  phone: close the app fully and open it again (twice).
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
