@@ -128,9 +128,9 @@ export const Btns = ({ children, className = '' }) => <div className={cls('mt-3 
 
 export const Empty = ({ children }) => <p className="py-1.5 text-sm text-fg/45">{children}</p>
 export const Note = ({ children, className = '', ...rest }) => <p {...rest} className={cls('mt-2.5 text-[13px] text-fg/45', className)}>{children}</p>
-export const T1 = ({ children, className = '' }) => <div className={cls('font-medium', className)}>{children}</div>
-export const T2 = ({ children, className = '' }) => <div className={cls('text-sm text-fg/65', className)}>{children}</div>
-export const T3 = ({ children, className = '' }) => <div className={cls('text-[13px] text-fg/45', className)}>{children}</div>
+export const T1 = ({ children, className = '', ...rest }) => <div {...rest} className={cls('font-medium', className)}>{children}</div>
+export const T2 = ({ children, className = '', ...rest }) => <div {...rest} className={cls('text-sm text-fg/65', className)}>{children}</div>
+export const T3 = ({ children, className = '', ...rest }) => <div {...rest} className={cls('text-[13px] text-fg/45', className)}>{children}</div>
 
 export const NInput = forwardRef(function NInput({ className = '', ...props }, ref) {
   return <input ref={ref} {...props} className={cls('min-h-[48px] w-full rounded-xl border border-line bg-card px-3.5 text-[16px] text-fg placeholder:text-fg/35 focus:border-copper focus:outline-none', className)} />

@@ -252,6 +252,7 @@ export default function NextToday() {
       <div className="mb-3 flex flex-wrap gap-1.5">
         {invoices ? <Chip gold icon="plus" onClick={() => setNewInvoice(true)} data-new-invoice>New invoice</Chip> : null}
         <Chip gold icon="plus" onClick={() => setHold(true)} data-hold-date>Hold a date</Chip>
+        {invoices || toolOn(user, 'insights') ? <Chip icon="coins" onClick={() => navigate('/app/money')} data-today-money>Money</Chip> : null}
       </div>
 
       {toolOn(user, 'prep') && data.cook ? <CookPanel day={data.today} compact /> : null}

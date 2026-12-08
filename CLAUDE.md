@@ -151,6 +151,12 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
     Client box; after saving, "In your Diary: Event Mon 7 Dec · Prep Sat 5 Dec · Cook Sun 6 Dec" (or what's missing); two invoices on one job
     and days picked weeks ahead both work now; a day of your own like "Cook" gets a List button with the job's prep list.
 
+### Ninth batch (2026-12-08) — "I also now can't see my total turnover overall or other money elements"
+Built + verified on branch `claude/creative-platform-scan-03hsi4`, **NOT merged yet (needs her word)**. See the third follow-on under the 3 Dec session.
+37. ✅ **Money shows the money again**: turnover all time / this year / this month (paid invoices + order pages + date deposits), owed,
+    profit after spent, month by month (year switch, table), by service, spent by category + every expense, every invoice (no 60 cap),
+    Paid + receipt / Receipt on the rows, spreadsheet downloads; a Money chip on Today. Insights + Expenses switched on for her once.
+
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
 27. ✅ **Per-invoice shop / prep / cook days** ("my cook days, shop days etc always change"): defaults from Your services, any day per invoice, straight into the Diary + phone.
@@ -346,6 +352,45 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   Diary: …" and Today shows her Prep and Cook days with a List button. If it says something is missing, it says what.
 - **MERGED to `main` on 3 Dec 2026 ("Merge")**, a fast-forward of the branch (main had not moved since 7b9e37c). Pre-merge: `npm run build`
   clean, the backend loads, the suites above.
+- **No version bump** (standing rule).
+
+### Third follow-on (8 Dec 2026 — the money figures back on the new Command's Money page)
+- **Her words:** "I also now can't see my total turnover overall or other money elements". **Cause:** the new Money page only had "Owed to you"
+  + "Paid this month" and the lists; the classic Finance overview (Paid all time, Outstanding, Expenses, Profit, the monthly chart, spend by
+  category, quotes, expenses) sat behind a small ghost link at the bottom; her preset (`MINE`) had Insights + Expenses OFF; the paid list was cut
+  at 60; there was no way to send a receipt from Money.
+- **Backend (`nextapp.py`):** `GET /api/next/money` keeps its old keys (`owed`, `drafts`, `paid` (now ALL paid), `totals` for Today/More) and
+  adds `overview` = `money_overview()`: **turnover = paid invoices + paid order pages (PreOrder status paid|collected, `subtotal`, day = `paid_at`
+  else `for_date`) + paid date-hold deposits (Booking `deposit_paid` and `deposit_amount` > 0, not a tidy-up merged-away copy (`tidy.MERGED_NOTE`
+  in notes), day = the booking date: a deposit has no paid date of its own)**. Deposits count because the final invoice carries them as a minus
+  line. Invoices count from `paid_date` else `issue_date` (as classic). Fields: turnover/invoices/orders/deposits/spent/profit all time,
+  this_year/spent_year/profit_year, this_month/spent_month, owed/owed_n/overdue_n, `years{"YYYY": {months[12]{in, invoices, orders, deposits,
+  invoiced (sent/overdue/paid by issue date, drafts out), spent}, in, spent, profit, invoiced, services[{name, kind, amount, n}] (paid invoices by
+  service_type, else the job's plan service, else event_type, else "No service set"; order pages by offer_title; "Date deposits"),
+  categories}}` (the current year always present), `expenses` (every expense, newest first). Rows carry `email` (client has one).
+- **One-off for her account:** `OWNER_MODULE_UPDATES = {"money-1": ("insights", "expenses")}` + `apply_owner_modules(db)` (called from
+  `main.bootstrap` after `apply_owner_preset`): adds both to her saved `modules.on` once, recorded in `modules["applied"]` (kept by
+  `clean_modules`), only when tools were already picked; switching one off later sticks. `MINE` preset now includes both. The **Insights** and
+  **Expenses** tools now open `/app/money` (sections of Money; `toolPages` names any `/app/money` row "Money", so More has one Money row).
+- **Frontend `next/Money.jsx` (rewritten):** gold Turnover box (`[data-money-turnover]`, `[data-turnover-value|year|month|breakdown]`, sans
+  42–50px), Owed (`[data-money-owed]`, overdue count) + Profit (`[data-money-profit]`, "after £X spent"; Expenses tool) tiles, New invoice +
+  Expense buttons, search (hides the charts while searching), Awaiting payment / Drafts, **Month by month** (`MonthChart`: 12 month buttons
+  `[data-month]`, money in `#B08436` light / `#B8914A` dark, spent `#3B7DD8` / `#3D88E8`, checked with the dataviz validator for colour-blind
+  separation and contrast on the card `#FFFFFF` / `#1A150E` (the brand gold itself fails the chroma floor, so it isn't the bar colour); tap/hover a
+  month → `[data-month-readout]`; "See every month as a table"; year arrows `[data-year-switch]`), **By service** bars, **Spent** (categories +
+  `[data-expense-row]` → `ExpenseFormModal`; Expenses tool), **Paid** (25 then `[data-show-all-paid]`; paid date under the amount), receipts
+  (`[data-receipt-btn]`: owed row "Paid + receipt" / "Mark paid" without an email; paid row "Receipt" when the client has an email; none on
+  uploaded PDFs) → the classic receipt preview (`PreviewModal` + `DocPreview`) → `POST /invoices/{id}/receipt`, then `sync-booking` when the
+  invoice has a service day + client; More box: Quotes (tool), CSV downloads, "The classic Finance page". Today gets a **Money** chip
+  (`[data-today-money]`). kit `T1/T2/T3` now forward data attributes.
+- **FAQ (rule #3):** Support "Where do I see my turnover, what I’m owed and my profit?"; public `/faq` "Can I see my turnover and profit?".
+- **Verified:** `scratchpad/test_money.py` **32/32** (every source counted once, cancelled/waiting/refunded orders and merged deposits left out,
+  month/year/service/category splits, >60 paid all listed, receipt → owed down + turnover up, staff 403); one-off update **8/8** (classic untouched,
+  added once, survives a save, an untick sticks, no tools picked = nothing added); browser `scratchpad/money_e2e.js` (`money_run.sh`, seed
+  `money_seed.py` = her tools as before + invoices over two years, order pages, a deposit, expenses) **51/51** desktop 1280 + phone 390, zero page
+  errors, light theme checked by screenshot. Regressions: test_next 51, test_days 56, test_daylists 46, test_invdays 32, next_e2e 76, dl_e2e 53,
+  pat_e2e 31 (one check was date drift: on Tue 8 Dec Patricia's suggested shop day falls on her cook day, so her chip reads "Shop, Cook"; loosened).
+- **Harness lessons:** the classic `Modal` has no `role="dialog"` (select `div.fixed.inset-0.z-50`); `pat_run.sh` lost its execute bit (run with bash).
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)

@@ -69,6 +69,35 @@ def clean_modules(raw: dict, prev: dict | None) -> dict:
     return out
 
 
+# One-off changes to the platform owner's saved tools, each applied once (recorded in modules["applied"], which
+# clean_modules keeps) so anything she switches off afterwards stays off.
+#   money-1 (8 Dec 2026, "I can't see my total turnover overall or other money elements"): Insights (month by month, by
+#   service) and Expenses (spent, profit) on, now that both sit on the Money page.
+OWNER_MODULE_UPDATES = {"money-1": ("insights", "expenses")}
+
+
+def apply_owner_modules(db: Session) -> bool:
+    owner = db.query(User).filter(User.email == config.ADMIN_EMAIL.lower(), User.role == "admin").first()
+    if not owner or not isinstance(owner.modules, dict):
+        return False                        # still on the classic Command: setting up later picks the tools
+    mods = dict(owner.modules)
+    applied = list(mods.get("applied") or [])
+    picked = isinstance(mods.get("on"), list) and bool(mods.get("on"))   # no tools picked yet: setting up uses the preset
+    on = list(mods.get("on") or [])
+    for key, tools in OWNER_MODULE_UPDATES.items():
+        if key in applied:
+            continue
+        if picked:
+            on += [t for t in tools if t in TOOLS and t not in on]
+        applied.append(key)
+    if applied == list(mods.get("applied") or []):
+        return False
+    mods["on"], mods["applied"] = on, applied
+    owner.modules = mods
+    db.commit()
+    return True
+
+
 def public_modules(owner: User) -> dict | None:
     m = owner.modules
     if not isinstance(m, dict):
@@ -1165,6 +1194,108 @@ def cook_days(from_date: str, to_date: str, db: Session = Depends(get_db), user:
 
 
 # ───────────────────────────── money ─────────────────────────────
+# Turnover = the money that came in: paid invoices, paid order pages (Clean Dream, pop-ups, Christmas trays: pre-orders have
+# no invoice) and paid date-hold deposits (they're taken off the final invoice as a minus line, so without them the
+# invoices alone come up short). A day counts from: an invoice's paid date (else its issue date), an order's paid time (else
+# its collection day), a deposit's job day (a deposit has no paid date of its own). Spent = expenses; profit = turnover − spent.
+ORDER_PAID = ("paid", "collected")
+
+
+def _ym(day: str) -> tuple[int, int]:
+    try:
+        y, m = int((day or "")[:4]), int((day or "")[5:7])
+    except ValueError:
+        return (0, 0)
+    return (y, m) if 2000 <= y <= 2100 and 1 <= m <= 12 else (0, 0)
+
+
+def money_overview(db: Session, uid: int, invoices: list[Invoice], today: _date) -> dict:
+    from ..models import Expense, PreOrder
+    from ..tidy import MERGED_NOTE
+
+    by_id = {b.id: b for b in db.query(Booking).filter(Booking.user_id == uid).all()}
+    entries: list[tuple[str, str, float, str]] = []      # (kind, day, amount, service name)
+    for i in invoices:
+        if i.status != "paid":
+            continue
+        bk = by_id.get(i.booking_id)
+        plan = bk.job_plan if bk and isinstance(bk.job_plan, dict) else {}
+        name = str(i.service_type or plan.get("service") or (bk.event_type if bk else "") or "").strip()
+        entries.append(("invoices", i.paid_date or i.issue_date or "", _invoice_total(i), name or "No service set"))
+    for o in db.query(PreOrder).filter(PreOrder.user_id == uid, PreOrder.status.in_(ORDER_PAID)).all():
+        day = o.paid_at.date().isoformat() if o.paid_at else (o.for_date or "")
+        entries.append(("orders", day, round(float(o.subtotal or 0), 2), (o.offer_title or "Order page").strip()))
+    for b in by_id.values():
+        if b.deposit_paid and (b.deposit_amount or 0) > 0 and MERGED_NOTE not in (b.notes or ""):
+            entries.append(("deposits", b.date or "", round(float(b.deposit_amount), 2), "Date deposits"))
+    expenses = db.query(Expense).filter(Expense.user_id == uid).all()
+
+    def blank_year() -> dict:
+        return {"months": [{"in": 0.0, "invoices": 0.0, "orders": 0.0, "deposits": 0.0, "invoiced": 0.0, "spent": 0.0} for _ in range(12)],
+                "services": {}, "categories": {}}
+
+    years: dict[int, dict] = {today.year: blank_year()}
+    all_time = {"invoices": 0.0, "orders": 0.0, "deposits": 0.0, "spent": 0.0}
+    month_in = 0.0
+    for kind, day, amount, name in entries:
+        all_time[kind] += amount
+        y, m = _ym(day)
+        if not y:
+            continue
+        cell = years.setdefault(y, blank_year())
+        cell["months"][m - 1][kind] += amount
+        cell["months"][m - 1]["in"] += amount
+        key = (kind, name.lower())
+        svc = cell["services"].setdefault(key, {"name": name, "kind": kind, "amount": 0.0, "n": 0})
+        svc["amount"] += amount
+        svc["n"] += 1
+        if (y, m) == (today.year, today.month):
+            month_in += amount
+    for i in invoices:
+        y, m = _ym(i.issue_date or "")
+        if y and i.status in ("sent", "overdue", "paid"):      # sent out (drafts aren't invoiced yet)
+            years.setdefault(y, blank_year())["months"][m - 1]["invoiced"] += _invoice_total(i)
+    month_spent = 0.0
+    for e in expenses:
+        amount = float(e.amount or 0)
+        all_time["spent"] += amount
+        y, m = _ym(e.date or "")
+        if not y:
+            continue
+        cell = years.setdefault(y, blank_year())
+        cell["months"][m - 1]["spent"] += amount
+        cat = (e.category or "Other").strip() or "Other"
+        cell["categories"][cat] = cell["categories"].get(cat, 0.0) + amount
+        if (y, m) == (today.year, today.month):
+            month_spent += amount
+
+    def r2(v: float) -> float:
+        return round(v + 0.0, 2)
+
+    out_years = {}
+    for y, cell in sorted(years.items()):
+        months = [{k: r2(v) for k, v in mo.items()} for mo in cell["months"]]
+        got, spent = sum(mo["in"] for mo in months), sum(mo["spent"] for mo in months)
+        out_years[str(y)] = {
+            "months": months, "in": r2(got), "spent": r2(spent), "profit": r2(got - spent),
+            "invoiced": r2(sum(mo["invoiced"] for mo in months)),
+            "services": sorted(({**s, "amount": r2(s["amount"])} for s in cell["services"].values()), key=lambda s: -s["amount"]),
+            "categories": [{"category": c, "amount": r2(a)} for c, a in sorted(cell["categories"].items(), key=lambda kv: -kv[1])],
+        }
+    turnover = all_time["invoices"] + all_time["orders"] + all_time["deposits"]
+    this_year = out_years[str(today.year)]
+    return {
+        "turnover": r2(turnover), "invoices": r2(all_time["invoices"]), "orders": r2(all_time["orders"]), "deposits": r2(all_time["deposits"]),
+        "spent": r2(all_time["spent"]), "profit": r2(turnover - all_time["spent"]),
+        "this_year": this_year["in"], "spent_year": this_year["spent"], "profit_year": this_year["profit"],
+        "this_month": r2(month_in), "spent_month": r2(month_spent),
+        "year": today.year, "years": out_years,
+        "expenses": [{"id": e.id, "date": e.date, "description": e.description, "category": e.category, "amount": r2(float(e.amount or 0)),
+                      "supplier": e.supplier, "receipt_url": e.receipt_url, "booking_id": e.booking_id}
+                     for e in sorted(expenses, key=lambda e: (e.date or "", e.id), reverse=True)],
+    }
+
+
 @router.get("/money")
 def money(db: Session = Depends(get_db), user: User = Depends(require_active)):
     if not _finance(user):
@@ -1181,13 +1312,17 @@ def money(db: Session = Depends(get_db), user: User = Depends(require_active)):
         return {"id": i.id, "number": i.number, "status": "overdue" if late else i.status, "total": _invoice_total(i),
                 "client": clients[i.client_id].name if i.client_id in clients else "", "client_id": i.client_id,
                 "booking_id": i.booking_id, "service_date": i.service_date, "service_type": i.service_type,
-                "issue_date": i.issue_date, "paid_date": i.paid_date, "file": bool(i.file_url)}
+                "issue_date": i.issue_date, "paid_date": i.paid_date, "file": bool(i.file_url),
+                "email": bool(i.client_id in clients and clients[i.client_id].email)}
 
     owed = [row(i) for i in rows if i.status in ("sent", "overdue")]
     drafts = [row(i) for i in rows if i.status == "draft"]
     paid = [row(i) for i in rows if i.status == "paid"]
     paid_month = [p for p in paid if (p["paid_date"] or p["issue_date"] or "") >= month]
-    return {"owed": owed, "drafts": drafts, "paid": paid[:60],
+    overview = money_overview(db, uid, rows, today)
+    overview.update({"owed": round(sum(r["total"] for r in owed), 2), "owed_n": len(owed),
+                     "overdue_n": sum(1 for r in owed if r["status"] == "overdue")})
+    return {"owed": owed, "drafts": drafts, "paid": paid, "overview": overview,
             "totals": {"owed": round(sum(r["total"] for r in owed), 2), "paid_month": round(sum(r["total"] for r in paid_month), 2),
                        "paid_month_n": len(paid_month)}}
 

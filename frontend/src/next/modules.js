@@ -18,7 +18,7 @@ export const MODS = [
   { k: 'standing', g: 'Get paid', n: 'Paid & booked', d: 'Who has paid, who has a date, and what doesn’t match', i: 'checks', to: '/app/standing', min: 2, owner: true },
   { k: 'deposits', g: 'Get paid', n: 'Deposits', d: 'Hold a date with a deposit, taken off the invoice', i: 'lock' },
   { k: 'receipts', g: 'Get paid', n: 'Receipts', d: 'A designed receipt once the money lands', i: 'doc' },
-  { k: 'expenses', g: 'Get paid', n: 'Expenses', d: 'Grocery receipts and costs against each job', i: 'coins', to: '/app/finance?tab=expenses', min: 2, owner: true },
+  { k: 'expenses', g: 'Get paid', n: 'Expenses', d: 'What you spend (shop receipts, petrol, kit) and your profit, on the Money page', i: 'coins', to: '/app/money', min: 2, owner: true },
 
   { k: 'days', g: 'Get ready', n: 'Shop & prep days', d: 'Every job gets its shop, prep and delivery days', i: 'calendar' },
   { k: 'shopping', g: 'Get ready', n: 'Shopping lists', d: 'Type as you go, with suggestions from the menu', i: 'cart', to: '/app/shopping' },
@@ -38,12 +38,12 @@ export const MODS = [
   { k: 'team', g: 'Run the business', n: 'Team', d: 'Staff logins and rotas', i: 'users', to: '/app/team', min: 3, owner: true },
   { k: 'designs', g: 'Run the business', n: 'Design studio', d: 'Menus, labels and flyers', i: 'pen', to: '/app/designs', min: 2 },
   { k: 'ideas', g: 'Run the business', n: 'Ideas board', d: 'Dishes and plans for later', i: 'bulb', to: '/app/ideas' },
-  { k: 'insights', g: 'Run the business', n: 'Insights', d: 'Takings by month and by service', i: 'pulse', to: '/app/finance', min: 2, owner: true },
+  { k: 'insights', g: 'Run the business', n: 'Insights', d: 'Takings month by month and by service, on the Money page', i: 'pulse', to: '/app/money', min: 2, owner: true },
 ]
 export const BY_KEY = Object.fromEntries(MODS.map((m) => [m.k, m]))
 export const GROUPS = [...new Set(MODS.map((m) => m.g))]
 
-const MINE = ['requests', 'orders', 'reviews', 'invoices', 'standing', 'deposits', 'receipts', 'days', 'shopping', 'route', 'prep', 'phone', 'notify', 'mise', 'todos']
+const MINE = ['requests', 'orders', 'reviews', 'invoices', 'standing', 'deposits', 'receipts', 'expenses', 'days', 'shopping', 'route', 'prep', 'phone', 'notify', 'mise', 'todos', 'insights']
 export const PRESETS = [
   { id: 'creatiste', n: 'The Creatiste Catering', on: MINE, owner: true },
   { id: 'chef', n: 'Private chef', on: ['invoices', 'deposits', 'receipts', 'days', 'shopping', 'prep', 'requests', 'recipes', 'allergens', 'phone', 'todos'] },
@@ -95,15 +95,15 @@ export const presetsFor = (user) => PRESETS.filter((p) => !p.owner || user?.role
 
 export const lockedByPlan = (user, m) => !!(m.min && planLevel(user) < m.min)
 
-/* The switched-on tools that open a page, one entry per page (phone calendar + notifications share one), named as the
-   page is ("Money" for invoices). */
+/* The switched-on tools that open a page, one entry per page (phone calendar + notifications share one; invoices,
+   expenses and insights are all the Money page), named as the page is. */
 export function toolPages(user) {
   const seen = new Set()
   const out = []
   MODS.filter((m) => !m.core && m.to && toolOn(user, m.k)).forEach((m) => {
     if (seen.has(m.to)) return
     seen.add(m.to)
-    const name = m.k === 'invoices' ? 'Money' : m.to === '/app/phone' ? 'Phone & notifications' : m.n
+    const name = m.to === '/app/money' ? 'Money' : m.to === '/app/phone' ? 'Phone & notifications' : m.n
     out.push({ ...m, n: name })
   })
   return out

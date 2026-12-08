@@ -469,6 +469,13 @@ export function Faq() {
           requests, orders, reviews and enquiries, and remind you before each shop, prep and job.
         </p>
       </Section>
+      <Section heading="Can I see my turnover and profit?">
+        <p>
+          Yes. Money shows your turnover all time, this year and this month (paid invoices, order-page sales and deposits
+          together), who still owes you, what you spent and your profit, then month by month and by service. Send a client
+          their receipt from the same page, and download a spreadsheet of your invoices and expenses for your accountant.
+        </p>
+      </Section>
       <Section heading="Can I choose which tools I see?">
         <p>
           Yes. In the new Command you link your website first (its enquiry form, menus and price list, services, date
