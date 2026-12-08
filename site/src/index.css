@@ -88,3 +88,14 @@ select.field option { background: #141210; color: #FFFBF5; }
 .slide-card .sc-lines { margin: 4cqw 0 3cqw; text-shadow: 0 0.6cqw 1.6cqw rgba(0, 0, 0, 0.35); }
 .slide-card .sc-note { font-size: 9px; font-size: 2.7cqw; line-height: 1.25; }
 .slide-card .sc-arrow { width: 9.8cqw; margin-bottom: 0.5cqw; }
+
+/* Clean Dream hero photos: brighter than the home hero, since the words sit on the darker side */
+.cd-slide { opacity: 0; transition: opacity 1400ms ease; }
+.cd-slide.is-active { opacity: 1; }
+/* Phone: the photo fills the top of the hero and fades into the black under the words.
+   Desktop: it sits on the right and fades in from the words' side. */
+.cd-shade { background: linear-gradient(to top, #0B0A08 0%, rgba(11,10,8,.55) 22%, rgba(11,10,8,0) 55%), linear-gradient(to bottom, rgba(11,10,8,.55) 0%, rgba(11,10,8,0) 22%); }
+@media (min-width: 1024px) {
+  .cd-shade { background: linear-gradient(to right, #0B0A08 0%, rgba(11,10,8,.5) 16%, rgba(11,10,8,0) 42%), linear-gradient(to top, #0B0A08 0%, rgba(11,10,8,0) 20%), linear-gradient(to bottom, rgba(11,10,8,.5) 0%, rgba(11,10,8,0) 16%); }
+}
+@media (prefers-reduced-motion: reduce) { .cd-slide { transition: none; } }

@@ -1,6 +1,8 @@
 /* Money: what has come in (turnover: paid invoices, order pages and date deposits), who owes you, what it cost, month by
    month and by service, then every invoice (opened in the same invoice editor as before, with all its features) and
-   every expense. Insights (month by month, by service) and Expenses (spent, profit) show when those tools are on. */
+   every expense. Insights (month by month, by service) and Expenses (spent, profit) show when those tools are on. Every
+   invoice keeps its "Confirm paid + receipt" / "Send receipt" button (the shared receipt flow, the same as the classic
+   list and the invoice editor; it always shows, as she asked on 6 Dec). */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
@@ -8,8 +10,8 @@ import { useAssistantChanged } from '../assistant'
 import { useAuth } from '../auth'
 import { cls } from '../format'
 import { ExpenseFormModal, InvoiceEditorModal } from '../pages/Finance'
-import { DocPreview, PreviewModal } from '../receiptpreview'
-import { Icon, SearchInput, Spinner, toast, toastErr } from '../ui'
+import { canReceipt, receiptLabel, useInvoiceReceipt } from '../receiptpreview'
+import { Icon, SearchInput, Spinner, toastErr } from '../ui'
 import { Box, Btn, Empty, H1, ItemLink, Lede, Sec, T1, T3, Tag, dayShort, useMoney } from './kit'
 import { toolOn } from './modules'
 import { refreshBadges } from './Shell'
@@ -145,7 +147,7 @@ export default function NextMoney() {
   const { user } = useAuth()
   const navigate = useNavigate()
   const full = useFull()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [data, setData] = useState(null)
   const [q, setQ] = useState('')
   const [year, setYear] = useState(String(new Date().getFullYear()))
@@ -153,15 +155,17 @@ export default function NextMoney() {
   const [expense, setExpense] = useState(null)      // {initial} | {new: true}
   const [allPaid, setAllPaid] = useState(false)
   const [allSpent, setAllSpent] = useState(false)
-  const [receipt, setReceipt] = useState(null)      // {row, to, subject, body, marks_paid, receipt_url}
-  const [sending, setSending] = useState(false)
   const load = useCallback(() => { api.get('/next/money').then(setData).catch(toastErr) }, [])
   useEffect(() => { load() }, [load])
   useAssistantChanged(load)
+  const receipt = useInvoiceReceipt({ onDone: () => { load(); refreshBadges() } })
+  // /app/money?invoice=12 opens it; /app/money?receipt=12 goes straight to its receipt (from Mise, Paid & booked, Today).
   useEffect(() => {
-    const id = params.get('invoice')
+    const id = params.get('invoice'), rid = params.get('receipt')
     if (id) api.get(`/invoices/${id}`).then((inv) => setEditor({ initial: inv })).catch(() => {})
-  }, [params])
+    else if (rid) api.get(`/invoices/${rid}`).then((inv) => receipt.start(inv)).catch(() => {})
+    if (id || rid) { const p = new URLSearchParams(params); p.delete('invoice'); p.delete('receipt'); setParams(p, { replace: true }) }
+  }, [params]) // eslint-disable-line react-hooks/exhaustive-deps
   const ov = data?.overview
   const years = useMemo(() => Object.keys(ov?.years || {}).sort(), [ov])
   if (!data) return <div className="flex justify-center py-16"><Spinner /></div>
@@ -169,7 +173,6 @@ export default function NextMoney() {
   const invoicesOn = toolOn(user, 'invoices')
   const insightsOn = toolOn(user, 'insights')
   const spentOn = toolOn(user, 'expenses')
-  const receiptsOn = toolOn(user, 'receipts')
   const quotesOn = toolOn(user, 'quotes')
   const yr = ov.years[year] || ov.years[String(ov.year)]
   const isThisYear = year === String(ov.year)
@@ -177,33 +180,13 @@ export default function NextMoney() {
 
   const open = async (row) => { try { setEditor({ initial: await api.get(`/invoices/${row.id}`) }) } catch (e) { toastErr(e) } }
   const openExpense = async (row) => { try { setExpense({ initial: await api.get(`/expenses/${row.id}`) }) } catch (e) { toastErr(e) } }
-  const askReceipt = async (row) => {
-    try { setReceipt({ row, ...(await api.get(`/invoices/${row.id}/receipt-preview`)) }) } catch (e) { toastErr(e) }
-  }
-  const sendReceipt = async () => {
-    const row = receipt?.row
-    if (!row) return
-    setSending(true)
-    try {
-      const r = await api.post(`/invoices/${row.id}/receipt`)
-      // A paid invoice moves its job on in the Diary (confirmed, gold "paid" colour).
-      if (row.service_date && row.client_id) await api.post(`/invoices/${row.id}/sync-booking`).catch(() => {})
-      toast(r.emailed ? `Receipt sent to ${row.client || 'the client'}` : `${row.number || 'Invoice'} marked paid. No email on file, so nothing was sent.`)
-      setReceipt(null)
-      load()
-      refreshBadges()
-    } catch (e) { toastErr(e) } finally { setSending(false) }
-  }
-
   const ql = q.trim().toLowerCase()
   const match = (r) => !ql || `${r.client} ${r.number} ${r.service_type} ${r.status}`.toLowerCase().includes(ql)
   const row = (r, key) => {
     const [label, tone] = TONE[r.status] || [r.status, 'plain']
-    const owedRow = key !== 'paid' && key !== 'drafts'
-    const action = receiptsOn && !r.file && (owedRow || (key === 'paid' && r.email))
     return (
-      <div key={r.id} className="flex items-center gap-2 border-b border-line py-2.5 last:border-0" data-invoice-row={r.id}>
-        <button type="button" onClick={() => open(r)} className="flex min-w-0 flex-1 items-center gap-3 text-left hover:opacity-85">
+      <div key={r.id} className="flex flex-wrap items-center gap-x-3 border-b border-line last:border-0" data-money-row={r.id}>
+        <button type="button" onClick={() => open(r)} className="flex min-w-0 flex-1 basis-[58%] items-center gap-3 py-2.5 text-left hover:opacity-85" data-invoice-row={r.id}>
           <div className="min-w-0 flex-1">
             <T1 className="truncate">{r.client || 'No client'}</T1>
             <T3 className="truncate">{[r.number, r.service_type, r.service_date ? dayShort(r.service_date) : ''].filter(Boolean).join(' · ')}</T3>
@@ -214,9 +197,11 @@ export default function NextMoney() {
           </div>
           {key !== 'paid' ? <Tag tone={tone}>{label}</Tag> : null}
         </button>
-        {action ? (
-          <Btn size="sm" variant={owedRow ? 'plain' : 'ghost'} className="shrink-0 px-2.5" onClick={() => askReceipt(r)} data-receipt-btn={r.id}>
-            {owedRow ? (r.email ? 'Paid + receipt' : 'Mark paid') : 'Receipt'}
+        {canReceipt(r) ? (
+          <Btn size="sm" variant={r.status === 'paid' ? 'ghost' : 'plain'} icon={r.status === 'paid' ? 'mail' : 'check'} className="mb-2.5 ml-auto sm:mb-0"
+            disabled={receipt.busyId === r.id} onClick={() => receipt.start(r, r.client)} data-send-receipt={r.id}
+            title={r.status === 'paid' ? 'Email the client a receipt of payment' : 'Mark paid and email the client a receipt'}>
+            {receipt.busyId === r.id ? 'Opening…' : receiptLabel(r)}
           </Btn>
         ) : null}
       </div>
@@ -333,12 +318,7 @@ export default function NextMoney() {
         onSaved={() => { setEditor(null); load(); refreshBadges() }} />
       <ExpenseFormModal open={!!expense} initial={expense?.initial || null} onClose={() => setExpense(null)}
         onSaved={() => { setExpense(null); load() }} />
-      <PreviewModal open={!!receipt} onClose={() => setReceipt(null)} busy={sending}
-        title={receipt?.marks_paid ? (receipt?.to ? 'Confirm paid + send this receipt?' : 'Mark this invoice paid?') : 'Send this receipt?'}
-        confirmLabel={receipt?.to ? (receipt?.marks_paid ? 'Confirm paid & send' : 'Send receipt') : 'Mark paid (nothing to send)'} onConfirm={sendReceipt}>
-        {receipt ? <DocPreview url={receipt.receipt_url} to={receipt.to} subject={receipt.subject} body={receipt.body}
-          note={receipt.marks_paid ? `This is the receipt ${receipt.row.client || 'the client'} will get. ${receipt.row.number || 'The invoice'} is marked paid today when you confirm.` : 'The invoice is already marked paid. This receipt and the email below go to the client exactly as shown.'} /> : null}
-      </PreviewModal>
+      {receipt.modal}
     </div>
   )
 }

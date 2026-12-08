@@ -629,7 +629,21 @@ export const CLEAN_DREAM = {
   confirm: 'Your order will be confirmed once I send a receipt of payment and final collection/delivery details via WhatsApp.',
   title: 'Clean Dream',
   sub: 'Clean, whole-food lunch bowls, cooked fresh and served hot. Comforting, home-cooked and beautiful, built to keep you going.',
-  photo: '/photos/clean-dream-boxes.jpg',
+  photo: '/photos/clean-dream-four.jpg',
+  /* The hero: her photos crossfade across the top of the page. `pos` is the focal point when a photo is cropped. */
+  slides: [
+    { src: '/photos/clean-dream-four.jpg', pos: '50% 72%' },
+    { src: '/photos/clean-dream-steak-pair.jpg', pos: '45% 70%' },
+    { src: '/photos/clean-dream-beef-bulgur.jpg', pos: '50% 62%' },
+    { src: '/photos/clean-dream-three.jpg', pos: '50% 70%' },
+    { src: '/photos/clean-dream-feta-pair.jpg', pos: '50% 60%' },
+  ],
+  interval: 5000,
+  /* Videos under the hero, played one after another (never two at once), then round again.
+     Each: { src: '/videos/<name>.mp4', poster: '/videos/<name>.jpg' }. Shrink first: scripts/make_video.sh.
+     The section stays hidden while this list is empty. */
+  videos: [],
+  reel: { eyebrow: 'In the kitchen', title: 'Made fresh, every weekday', body: 'From the pan to the box to your hands. Every bowl is built to order, named for the person eating it, and ready for collection or delivery by lunchtime.' },
   how: [
     ['Order by 10am', 'Orders in by 10:00am are made the same day, Monday to Friday. After 10am, your order rolls to the next weekday. An order cancelled after the 10am cut-off on its day results in loss of payment.'],
     ['Collect at 1pm or 2:30pm', 'Two collection points each day. Pick the one that suits you at checkout.'],
@@ -764,6 +778,10 @@ export const GALLERY = {
     { src: '/photos/batch-kitchen.jpg', alt: 'Batch meals cooling in the kitchen', w: 9, h: 16 },
     { src: '/photos/trays-mac.jpg', alt: 'Jollof, chicken and mac and cheese, tray style', w: 9, h: 16 },
     { src: '/photos/clean-dream-box.jpg', alt: 'A Clean Dream bowl: beef mince, bulgur, avocado and pickled slaw', w: 4, h: 5 },
+    { src: '/photos/clean-dream-four.jpg', alt: 'Four Clean Dream bowls: sweet potato, fried eggs, avocado and steak', w: 3, h: 4 },
+    { src: '/photos/clean-dream-steak-pair.jpg', alt: 'Two Clean Dream bowls with steak, egg, avocado and pickled slaw', w: 3, h: 4 },
+    { src: '/photos/clean-dream-three.jpg', alt: 'Three Clean Dream bowls loaded with steak, sweetcorn, tomatoes and avocado', w: 3, h: 4 },
+    { src: '/photos/clean-dream-feta-pair.jpg', alt: 'Two Clean Dream bowls with feta, parsley, chicken and pink slaw', w: 3, h: 4 },
     { src: '/photos/plated-steak.jpg', alt: 'Steak on mash with tenderstem and vine tomatoes, and a lemon pasta', w: 3, h: 4 },
     { src: '/photos/batch-black-spread.jpg', alt: 'A Batchfully Made week: corn, peppers, salad, rice, pasta and salmon', w: 3, h: 4 },
     { src: '/photos/steak-bulgur-bowl.jpg', alt: 'Steak and bulgur bowl with coriander', w: 3, h: 4 },

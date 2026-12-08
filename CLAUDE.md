@@ -155,7 +155,8 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
 Built + verified on branch `claude/creative-platform-scan-03hsi4`, **NOT merged yet (needs her word)**. See the third follow-on under the 3 Dec session.
 37. ✅ **Money shows the money again**: turnover all time / this year / this month (paid invoices + order pages + date deposits), owed,
     profit after spent, month by month (year switch, table), by service, spent by category + every expense, every invoice (no 60 cap),
-    Paid + receipt / Receipt on the rows, spreadsheet downloads; a Money chip on Today. Insights + Expenses switched on for her once.
+    the 6 Dec receipt button kept on every row (a receipt now also moves the job to booked), spreadsheet downloads; a Money chip on Today.
+    Insights + Expenses switched on for her once.
 
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
@@ -354,6 +355,23 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   clean, the backend loads, the suites above.
 - **No version bump** (standing rule).
 
+### Receipts restored in the new Command (2026-12-06)
+- **Her words:** "You've removed send receipts to clients on invoices. I wanted my features to be kept the same." The new Money page
+  (`next/Money.jsx`) listed invoices without the classic Finance row button, so "Confirm paid + receipt" was only reachable through
+  "Takings, expenses and quotes" → the classic Invoices tab.
+- **One shared flow:** `receiptpreview.jsx` now exports `useInvoiceReceipt({onDone})` → `{start(inv, clientName), modal, busyId}` (GET
+  `/invoices/{id}/receipt-preview` → `DocPreview` in `PreviewModal` → POST `/invoices/{id}/receipt`), plus `receiptLabel(inv)` and
+  `canReceipt(inv)` (not void, not an uploaded PDF: `file_url` or Money's `file` flag). Used by the classic Finance list (same labels,
+  titles, confirm wording as before), **every Money row** (`[data-send-receipt=<id>]`, wraps under the row on a phone), and **the invoice
+  editor footer** (`[data-editor-receipt]`, so it's on Job / client / Today / Money invoices too: it saves what's on screen first, then
+  opens the preview; confirm closes the editor via `onSaved`). `/app/money?receipt=<id>` opens the preview (and `?invoice=` the editor),
+  then clears the address. The switchable "Receipts" tool in `next/modules.js` still gates nothing: the button always shows on invoices
+  (her ask: keep the feature as it was).
+- **Verified:** Playwright `scratchpad/rcpt/e2e.cjs` 34/35 (the miss = the startup weekly-backup email counted by the test, not a receipt):
+  buttons per status, preview shows the real receipt document + client email, nothing marked/sent before confirm, confirm marks paid + emails,
+  paid → Send receipt, no email → "Mark paid (nothing to send)", Not yet changes nothing, editor saves the edit then sends, uploaded PDF has
+  no button, deep link, client page invoice, classic list unchanged, phone 390 no sideways scroll, zero page errors. FAQ (rule #3) updated.
+
 ### Third follow-on (8 Dec 2026 — the money figures back on the new Command's Money page)
 - **Her words:** "I also now can't see my total turnover overall or other money elements". **Cause:** the new Money page only had "Owed to you"
   + "Paid this month" and the lists; the classic Finance overview (Paid all time, Outstanding, Expenses, Profit, the monthly chart, spend by
@@ -378,11 +396,14 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   `[data-month]`, money in `#B08436` light / `#B8914A` dark, spent `#3B7DD8` / `#3D88E8`, checked with the dataviz validator for colour-blind
   separation and contrast on the card `#FFFFFF` / `#1A150E` (the brand gold itself fails the chroma floor, so it isn't the bar colour); tap/hover a
   month → `[data-month-readout]`; "See every month as a table"; year arrows `[data-year-switch]`), **By service** bars, **Spent** (categories +
-  `[data-expense-row]` → `ExpenseFormModal`; Expenses tool), **Paid** (25 then `[data-show-all-paid]`; paid date under the amount), receipts
-  (`[data-receipt-btn]`: owed row "Paid + receipt" / "Mark paid" without an email; paid row "Receipt" when the client has an email; none on
-  uploaded PDFs) → the classic receipt preview (`PreviewModal` + `DocPreview`) → `POST /invoices/{id}/receipt`, then `sync-booking` when the
-  invoice has a service day + client; More box: Quotes (tool), CSV downloads, "The classic Finance page". Today gets a **Money** chip
-  (`[data-today-money]`). kit `T1/T2/T3` now forward data attributes.
+  `[data-expense-row]` → `ExpenseFormModal`; Expenses tool), **Paid** (25 then `[data-show-all-paid]`; paid date under the amount), and
+  on every row the 6 Dec shared receipt button (section above: `useInvoiceReceipt`, `[data-send-receipt=<id>]`, "Confirm paid + receipt" /
+  "Send receipt", always shown, wraps under the row on a phone; `?receipt=` / `?invoice=` deep links kept); the tap area is `[data-invoice-row]`
+  inside the row `[data-money-row]`. **The shared flow now also calls `sync-booking` after a receipt marks an invoice paid** (when it has a
+  service day + client), so its job moves on to booked in the Diary everywhere (Money, the editor, the classic list). More box: Quotes (tool),
+  CSV downloads, "The classic Finance page". Today gets a **Money** chip (`[data-today-money]`). kit `T1/T2/T3` now forward data attributes.
+- **Merged with the 6 Dec receipts change (another session, on `main` as 2a3235d with the Clean Dream reel work 8a122d1):** main had moved, so
+  `origin/main` was merged into the branch; `Money.jsx` resolved as this page + their shared receipt flow (my own receipt buttons dropped), notes kept.
 - **FAQ (rule #3):** Support "Where do I see my turnover, what I’m owed and my profit?"; public `/faq` "Can I see my turnover and profit?".
 - **Verified:** `scratchpad/test_money.py` **32/32** (every source counted once, cancelled/waiting/refunded orders and merged deposits left out,
   month/year/service/category splits, >60 paid all listed, receipt → owed down + turnover up, staff 403); one-off update **8/8** (classic untouched,
@@ -1638,6 +1659,18 @@ Command** (matched by the email used on invoices); the £15 is **non-refundable,
   baked dishes to `baked.items`. Same day: Boiled eggs now have a 58oz price (**£5.50 / £8.50**); the "Sauces £2 · Dressings 50p" note is
   gone from the Sauces & dressings header (her call). Still 1 A4 page.
 
+- **Clean Dream hero photos + video reel (2026-12-05).** Her five bowl photos (`site/public/photos/clean-dream-{four,steak-pair,
+  beef-bulgur,three,feta-pair}.jpg`, ≤1800px q82) now crossfade every 5 s across the top of `/cleandream` (`CLEAN_DREAM.slides`, `HeroSlides`
+  in `CleanDream.jsx`, `.cd-slide` / `.cd-shade` in `index.css`): on a phone the photo fills the top 64% of the hero and fades into black under
+  the words; from desktop it sits on the right 60%. `CLEAN_DREAM.photo` is now the four-box shot; four of them joined `GALLERY.photos`
+  (beef-bulgur was already there as `clean-dream-box.jpg`). **Videos: she has 3, too big to attach.** `site/src/videoreel.jsx` (`VideoReel`) is
+  built and verified (Playwright 30/30 with stand-in clips): ONE video plays at a time, then the next, then round again (her rule: consecutive,
+  never simultaneous); muted autoplay only while on screen (pauses when scrolled away), sound button, tap to pause, top bars jump to a video,
+  reduced motion waits for a tap; 9:16 frame capped at 78svh. The section under the hero ("In the kitchen", `CLEAN_DREAM.reel`) stays hidden
+  while **`CLEAN_DREAM.videos` is `[]`**. When the videos arrive: `scripts/make_video.sh <file> clean-dream-1 [max seconds]` (H.264 long side
+  1280, 30fps, AAC 96k, faststart + a poster jpg into `site/public/videos/`; Cloudflare Pages refuses files over 25 MB) for each, then list
+  `{ src: '/videos/clean-dream-1.mp4', poster: '/videos/clean-dream-1.jpg' }` ×3 in `CLEAN_DREAM.videos`. Playwright's chromium here does play
+  H.264 MP4. Getting them from her: send each to herself on WhatsApp (it shrinks them), save from WhatsApp, attach; or trim in Photos.
 - **Soulfood Friday 2.0 flyer on What's Up (sixteenth batch):** her flyer (`site/public/flyers/soulfood-friday-2.webp`, 1080x1350) now has a **featured block** on
   `/whats-up` (`Featured` in `WhatsOn.jsx`, `[data-featured="pop-up"]`, id `pop-up` so the nav "Pop-ups & events" link still lands): flyer beside the details, the
   flyer itself and the gold **"RSVP now"** button both link to her Partiful page (`NOW.items[1].cta.href`, new tab, `rel=noreferrer`). **Time and location are marked

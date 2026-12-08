@@ -10,7 +10,7 @@ import { ChargesMenu } from '../charges'
 import { MenuItemsMenu, fetchMenuItems } from '../menulines'
 import { PriceBookSearch } from '../pricebook'
 import { GripHandle, SortableList } from '../sortable'
-import { DocPreview, PreviewModal } from '../receiptpreview'
+import { canReceipt, receiptLabel, useInvoiceReceipt } from '../receiptpreview'
 import { parseTime, showTime, timeHint, addHours } from '../timeinput'
 import { LineAhead, useLineSuggestions } from '../lineahead'
 import { hexOf } from '../diarycolours'
@@ -378,6 +378,14 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
       })
       .catch(toastErr)
   }
+  // Confirm paid + receipt (or Send receipt once paid), right from the invoice: save what's on screen first, then show the
+  // receipt and the email exactly as they'll go. Nothing is marked or sent until it's confirmed.
+  const receipt = useInvoiceReceipt({ onDone: () => onSaved() })
+  const startReceipt = () => {
+    persist()
+      .then((inv) => receipt.start(inv, clients.find((c) => String(c.id) === String(inv.client_id))?.name || ''))
+      .catch(toastErr)
+  }
   const duplicate = () => {
     if (savedId) api.post(`/invoices/${savedId}/duplicate`)
       .then(() => { toast('Invoice duplicated — new draft added to your list', 'sage'); onSaved() }).catch(toastErr)
@@ -639,11 +647,19 @@ export function InvoiceEditorModal({ open, onClose, onSaved, initial = null, boo
             <Button type="button" variant="secondary" icon="doc" onClick={saveDraft}>{!form.status || form.status === 'draft' ? 'Save draft' : 'Save & continue'}</Button>
             <Button type="button" variant="ghost" icon="external" onClick={preview}>Preview / print</Button>
             <Button type="button" variant="secondary" icon="mail" onClick={openSendPreview}>Send to client</Button>
+            {form.status !== 'void' && !form.file_url ? (
+              <Button type="button" variant="secondary" icon="check" disabled={!!receipt.busyId} onClick={startReceipt} data-editor-receipt
+                title={form.status === 'paid' ? 'Email the client a receipt of payment' : 'Mark paid and email the client a receipt'}>
+                {receipt.busyId ? 'Opening…' : receiptLabel(form)}
+              </Button>
+            ) : null}
             <Button>{savedId ? 'Save invoice' : 'Create invoice'}</Button>
           </div>
         </div>
       </form>
     </Modal>
+
+    {receipt.modal}
 
     {/* Confirm-before-send: a real preview of the invoice, then one deliberate click to send. */}
     <Modal open={!!sendPreview} onClose={() => setSendPreview(null)} title="Preview & send" wide>
@@ -830,8 +846,6 @@ export default function Finance() {
   const [expenseModal, setExpenseModal] = useState({ open: false, initial: null })
   const [clients, setClients] = useState([])
   const [q, setQ] = useState('')
-  const [receipting, setReceipting] = useState(null)
-  const [receiptPreview, setReceiptPreview] = useState(null) // {inv, to, subject, body, marks_paid}
 
   const load = () => {
     api.get('/finance/summary').then(setSummary).catch(toastErr)
@@ -847,21 +861,10 @@ export default function Finance() {
     return hay.includes(needle)
   })
   const matchingLines = (inv) => needle ? (inv.items || []).filter((it) => (it.description || it.name || '').toLowerCase().includes(needle)).map((it) => it.description || it.name) : []
-  // Preview first: the exact email the client will get, then one deliberate confirm.
-  const sendReceipt = async (inv) => {
-    try { const p = await api.get(`/invoices/${inv.id}/receipt-preview`); setReceiptPreview({ inv, ...p }) } catch (e) { toastErr(e) }
-  }
-  const confirmReceipt = async () => {
-    const inv = receiptPreview?.inv
-    if (!inv) return
-    setReceipting(inv.id)
-    try {
-      const r = await api.post(`/invoices/${inv.id}/receipt`)
-      toast(r.emailed ? 'Receipt emailed to the client' : 'Marked paid. No client email on file, so nothing was sent.')
-      setReceiptPreview(null)
-      load()
-    } catch (e) { toastErr(e) } finally { setReceipting(null) }
-  }
+  // Preview first: the receipt and the email the client will get, then one deliberate confirm.
+  const receipt = useInvoiceReceipt({ onDone: () => load() })
+  const sendReceipt = (inv) => receipt.start(inv, clientName(inv))
+  const receipting = receipt.busyId
   useEffect(load, [])
   // Opened from Today, Paid & booked or the assistant: /app/finance?tab=invoices&invoice=12 (or &receipt=12).
   useEffect(() => {
@@ -876,11 +879,7 @@ export default function Finance() {
 
   return (
     <div>
-      <PreviewModal open={!!receiptPreview} onClose={() => setReceiptPreview(null)} title={receiptPreview?.marks_paid ? 'Confirm paid + send this receipt?' : 'Send this receipt?'}
-        confirmLabel={receiptPreview?.to ? (receiptPreview?.marks_paid ? 'Confirm paid & send' : 'Send receipt') : 'Mark paid (nothing to send)'} onConfirm={confirmReceipt} busy={receipting === receiptPreview?.inv?.id}>
-        {receiptPreview ? <DocPreview url={receiptPreview.receipt_url} to={receiptPreview.to} subject={receiptPreview.subject} body={receiptPreview.body}
-          note={receiptPreview.marks_paid ? `This is the receipt ${clientName(receiptPreview.inv) || 'the client'} will receive. ${receiptPreview.inv.number || 'The invoice'} is marked paid today on confirm, and the email below carries the link.` : 'The invoice is already marked paid. This receipt and the email below go to the client exactly as shown.'} /> : null}
-      </PreviewModal>
+      {receipt.modal}
       <PageHeader title="Finance" sub="Quotes approved, invoices out, expenses in — profit visible."
         actions={
           <>
@@ -971,9 +970,9 @@ export default function Finance() {
                     <td className="px-4 py-3 text-right font-semibold">{fmtMoney(invoiceTotal(inv), cur)}</td>
                     <td className="px-4 py-3"><Badge tone={INVOICE_TONES[inv.status]}>{inv.status}</Badge></td>
                     <td className="px-4 py-3 text-right" onClick={(ev) => ev.stopPropagation()}>
-                      {inv.status !== 'void' && !inv.file_url ? (
+                      {canReceipt(inv) ? (
                         <Button size="sm" variant={inv.status === 'paid' ? 'ghost' : 'secondary'} disabled={receipting === inv.id} onClick={() => sendReceipt(inv)} data-send-receipt title={inv.status === 'paid' ? 'Email the client a receipt of payment' : 'Mark paid and email the client a receipt'}>
-                          {receipting === inv.id ? 'Sending…' : inv.status === 'paid' ? 'Send receipt' : 'Confirm paid + receipt'}
+                          {receipting === inv.id ? 'Opening…' : receiptLabel(inv)}
                         </Button>
                       ) : null}
                     </td>
