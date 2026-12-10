@@ -159,10 +159,12 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
     Insights + Expenses switched on for her once.
 
 ### Tenth batch (2026-12-10) — "This order isn't come in on my end." (screenshot: Ife's Clean Dream order, "Order received")
-Built + verified on branch `claude/creative-platform-scan-03hsi4`, **not merged yet (needs her word)**. See the fourth follow-on under the 3 Dec session.
+Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 10 Dec 2026 ("Merge")**. See the fourth follow-on under the 3 Dec session.
 38. ✅ **No order, enquiry or review is ever thrown away because the customer's browser filled in their details**: the hidden spam-trap
     box was called "Company" and Chrome's autofill filled it from a saved address, so Command silently dropped the submission while the
     page said "received". Orders now have no trap at all; enquiries/reviews/sign-in use a box autofill can't recognise.
+39. ✅ **"Full order attached I need it in my system"** (her two screenshots of Ife's ten bowls): put back on her account at start-up,
+    exactly as on Ife's screen, awaiting the bank transfer, nothing emailed (Mark paid sends Ife the usual receipt).
 
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
@@ -471,6 +473,29 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
 - **For Ellice:** Ife's order is nowhere in Command (it was thrown away before saving, and her "copy" email never went): contact her today
   for the order (WhatsApp) or ask her to place it again once this is live (orders for Friday stay open until 10am Friday). Anyone else who
   says they ordered or enquired and isn't in Command may have hit the same thing: check the bank for transfers with no matching order.
+- **MERGED to `main` on 10 Dec 2026 ("Merge")**: a fast-forward (main had not moved since 0306e13) to 3d6e247.
+- **Her answer: "I can't ask them to resubmit an order for 10 people, it's unprofessional" → she got the full order from Ife's screen
+  (two screenshots) → "I need it in my system".** Nothing on the server kept it (only CORS middleware, no body logging; the site keeps the
+  basket only in the open page's memory). Put back by a one-off at start-up: **`preorders.RESTORED_ORDERS`** (the ten boxes as tuples:
+  who, bases, protein, toppings IN THE ORDER PICKED (the 6th/7th topping's price depends on it), extra proteins, steak, price shown) +
+  **`restore_lost_orders(db)`**, called from `main.bootstrap` after `apply_owner_offers` inside a try/except that logs and rolls back, so it can
+  never stop the app starting. Her account only (ADMIN_EMAIL + role admin), only while the order's date is still ahead (`_now()`, so tests
+  can fix the clock), skipped when ANY order from that email for that day exists (placed again on the site, or this one after she cancels
+  it), so never twice. Each box is validated, summarised and priced by her live menu (`price_box`), then given the price Ife was shown; if
+  the menu no longer reads the same, the box keeps the screenshot text (fallback). Status `pending_payment`, `pay_method` bank, delivery
+  (`slot_label` "Delivery (confirmed by WhatsApp)"), no phone or address (not on the screenshots; she confirms delivery by WhatsApp as
+  usual and the receipt reads fine without one), random `public_id`, **nothing emailed or pushed**. `RESTORED_ORDERS` stops applying after
+  11 Dec and can be emptied then. Pre-orders card: the "· phone · email" line now skips blank parts (it showed "· ·").
+- **Verified:** `scratchpad/ife/test_restore.py` **46/46** (one order after two start-ups, her account, awaiting transfer, Clean Dream
+  delivery, every bowl's words identical to her screenshots (typed in a second time separately) and each price, her menu prices every bowl
+  the same, choices kept for the kitchen list, nothing emailed, Pre-orders + Today ("1 order waiting for payment · Ife") + receipt preview
+  (all ten names, £98.75, Friday 11 December, delivery by WhatsApp), Mark paid → paid + Ife's receipt + Friday's Clean Dream day + client,
+  still one after another start-up, re-placed by her = nothing added, Friday passed = nothing, another chef untouched, a renamed menu option =
+  screenshot text kept, a failure inside never stops the app starting). **Drill on a database made by the live code** (worktree of
+  3d6e247 with three real orders: another customer on Friday, a paid Monday one, a cancelled one) booted twice with the new code **10/10**:
+  Ife's order once, the three orders identical, order pages unchanged, nothing emailed. Phone screenshots of Today and Pre-orders, zero page
+  errors. Regressions: test_next 51, test_money 32, test_days 56, test_daylists 46, test_invdays 32, test_trap 24 (two of its counts made
+  relative: until 11 Dec every fresh test database gets Ife's order on the admin account at start-up).
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)

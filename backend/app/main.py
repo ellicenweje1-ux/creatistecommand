@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -138,12 +140,17 @@ def bootstrap():
 
     from .routers.jobs import apply_owner_preset  # the platform owner's own service setup, loaded once
     from .routers.nextapp import apply_owner_modules  # one-off changes to her new Command tools
-    from .routers.preorders import apply_owner_offers  # and her own order pages (the pop-up)
+    from .routers.preorders import apply_owner_offers, restore_lost_orders  # her order pages, and orders lost before a fix
     pdb = SessionLocal()
     try:
         apply_owner_preset(pdb)
         apply_owner_modules(pdb)
         apply_owner_offers(pdb)
+        try:
+            restore_lost_orders(pdb)  # never allowed to stop the app starting
+        except Exception:
+            pdb.rollback()
+            logging.getLogger("bootstrap").exception("restoring lost orders failed")
     finally:
         pdb.close()
     from .scheduler import start_scheduler

@@ -1196,6 +1196,83 @@ def apply_owner_offers(db: Session) -> bool:
     return changed
 
 
+# Orders her website showed as "received" but Command threw away before the spam-trap fix (10 Dec 2026: the browser's
+# autofill had filled the hidden "Company" box), typed back in from the customer's own screen. Each sits in Pre-orders like
+# any other bank-transfer order: awaiting the transfer, nothing emailed (marking it paid sends the usual receipt).
+# A box is (who it's for, bases, protein, toppings in the order picked, extra proteins, how the steak is cooked, price shown).
+RESTORED_ORDERS = [
+    {
+        "date": "2026-12-11", "name": "Ife Oladigbolu", "email": "maestrothebaker@gmail.com", "fulfilment": "delivery",
+        "total": 98.75,
+        "boxes": [
+            ("Keon", ["Whole sweet potato"], "Chicken mince", ["Red onion", "Pickled pink slaw", "Coriander", "Sriracha"], [], "", 8.00),
+            ("Henry", ["Whole sweet potato"], "Steak", ["Avocado", "Red onion", "Cherry tomatoes", "Sweetcorn", "Pickled jalapeño"], [], "Medium", 11.00),
+            ("Boogz", ["Whole sweet potato"], "Steak", ["Avocado", "Cherry tomatoes", "Red onion", "Sweetcorn", "Pickled jalapeño"], [], "Well done", 11.00),
+            ("William", ["Spring mix"], "Beef mince", ["Sweetcorn"], [], "", 8.00),
+            ("Kim", ["Whole sweet potato"], "Chicken mince", ["Sweetcorn", "Hot honey", "Fried egg", "Avocado", "Rocket"], [], "", 8.00),
+            ("Geoff", ["Whole sweet potato", "Tomato & pepper bulgur"], "Beef mince", ["Avocado", "Sweetcorn", "Coriander", "Rocket", "Hot honey"], [], "", 8.00),
+            ("Jamah", ["Whole sweet potato"], "Beef mince", ["Avocado", "Feta", "Pickled pink slaw", "Raspberry balsamic glaze", "Cherry tomatoes"], ["Beef mince"], "", 10.00),
+            ("Munya", ["Whole sweet potato"], "Beef mince", ["Cherry tomatoes", "Pickled pink slaw", "Pomegranate", "Avocado"], ["Blackened prawns"], "", 11.00),
+            ("Robbie", ["Whole sweet potato"], "Steak", ["Fried egg", "Rocket", "Coriander", "Balsamic glaze", "Feta", "Avocado", "Cherry tomatoes"], [], "Medium", 12.50),
+            ("Ife", ["Whole sweet potato"], "Steak", ["Fried egg", "Cherry tomatoes", "Red onion", "Pickled jalapeño", "Sriracha", "Balsamic glaze"], [], "Medium", 11.25),
+        ],
+    },
+]
+
+
+def _restored_box(offer: dict, box: tuple) -> dict:
+    """One box as a real order stores it: validated and summarised by her menu, at the price the customer was shown.
+    If her menu no longer reads the same (an option renamed), the box keeps exactly what was on the customer's screen."""
+    who, bases, protein, toppings, extra, steak, price = box
+    choices = {"base": list(bases), "protein": [protein], "toppings": list(toppings)}
+    if extra:
+        choices["extra_protein"] = list(extra)
+    if steak:
+        choices["steak_cooked"] = [steak]
+    try:
+        out = price_box(offer, {"item_id": "bowl", "for": who, "choices": choices})
+    except HTTPException:
+        labels = (("Base", "base"), ("Protein", "protein"), ("Toppings", "toppings"), ("Extra protein", "extra_protein"), ("Steak", "steak_cooked"))
+        item = next((i for i in offer.get("items") or [] if i.get("id") == "bowl"), {})
+        out = {"item": item.get("name") or "Build your own bowl", "item_id": "bowl", "for": who, "choices": choices, "note": "",
+               "summary": "; ".join(f"{label}: {', '.join(choices[k])}" for label, k in labels if choices.get(k))}
+    out["price"] = round(float(price), 2)
+    return out
+
+
+def restore_lost_orders(db: Session) -> int:
+    """Put RESTORED_ORDERS onto the platform owner's account (her catering business), once each, while their day is still
+    ahead. An order from the same email for the same day, in any state, counts as already there (one placed again on the
+    website, or this one after she has cancelled it), so nothing is ever added twice. Sends nothing."""
+    owner = db.query(User).filter(User.email == config.ADMIN_EMAIL.lower(), User.role == "admin").first()
+    if not owner:
+        return 0
+    today = _now().date().isoformat()
+    added = 0
+    for r in RESTORED_ORDERS:
+        email = r["email"].strip().lower()
+        if r["date"] < today:
+            continue
+        there = db.query(PreOrder).filter(PreOrder.user_id == owner.id, PreOrder.for_date == r["date"],
+                                          PreOrder.email.in_([email, r["email"]])).first()
+        if there:
+            continue
+        offer = offer_for(owner)
+        boxes = [_restored_box(offer, b) for b in r["boxes"]]
+        delivery = r.get("fulfilment") == "delivery"
+        db.add(PreOrder(
+            user_id=owner.id, public_id=secrets.token_hex(10), offer_slug=offer.get("slug") or "", offer_title=offer.get("title") or "",
+            status="pending_payment", pay_method="bank", customer_name=r["name"], email=email, phone=r.get("phone") or "",
+            for_date=r["date"], fulfilment="delivery" if delivery else "collection",
+            slot_label=str(((offer.get("delivery") or {}).get("label")) or "Delivery (confirmed by WhatsApp)")[:200] if delivery else "",
+            delivery_address=r.get("address") or "", boxes=boxes, subtotal=round(sum(b["price"] for b in boxes), 2),
+            currency=offer.get("currency") or "GBP",
+        ))
+        db.commit()
+        added += 1
+    return added
+
+
 @router.put("/offer")
 def save_my_offer(payload: dict = Body(...), db: Session = Depends(get_db), user: User = Depends(require_plan(2))):
     owner = db.get(User, ws_id(user))

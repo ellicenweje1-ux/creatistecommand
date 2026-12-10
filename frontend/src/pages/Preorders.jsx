@@ -365,7 +365,7 @@ export default function Preorders() {
               <li key={o.id} className="px-5 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <p className="font-medium">{o.name} <span className="text-sm text-fg/60">· {o.phone} · {o.email}</span></p>
+                    <p className="font-medium">{o.name} {o.phone || o.email ? <span className="text-sm text-fg/60">· {[o.phone, o.email].filter(Boolean).join(' · ')}</span> : null}</p>
                     <p className="mt-0.5 text-sm text-fg/70">{o.slot}{o.delivery_address ? ` · ${o.delivery_address}` : ''}</p>
                     {o.allergies ? <p className="mt-1 text-sm text-red-400">Allergies: {o.allergies}</p> : null}
                     {o.note ? <p className="mt-1 text-sm text-fg/60">Note: {o.note}</p> : null}
