@@ -52,36 +52,68 @@ const siteUrl = (user) => {
   return w ? w.replace(/\/$/, '').replace(/^(?!https?:\/\/)/, 'https://') : ''
 }
 
-/* The kitchen list for one day of one order page, grouped the way the menu asks (Base, Protein, Toppings, Extra protein, Steak; a pop-up's
-   own groups), each ingredient counted inside its group, most used first, so the shop and the cook are a read-off. Something chosen in more
-   than one group (Steak as the protein and as an extra) also gets one total under "In all". Orders still awaiting a bank transfer count too
-   unless that box is unticked: the shop is the day before, and they're usually paid by the morning. */
+/* The kitchen list for one day of one order page, grouped the way the menu asks (Base, Protein, Toppings, Steak; a pop-up's own groups),
+   each ingredient counted inside its group, most used first, so the shop and the cook are a read-off. Extras are never a block of their own:
+   an extra protein is counted in Protein, the full quantity with how many of it are extras beside it ("Beef mince 5 (1 extra)"); an extra
+   side in Sides. A question that only applies to something in the box (how the steak is cooked) counts once per steak, so its numbers add up
+   to the steaks above. Orders still awaiting a bank transfer count too unless that box is unticked: the shop is the day before, and they're
+   usually paid by the morning. */
 const prettyGroup = (id) => { const s = String(id || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : 'Other' }
 const byCount = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '')
+const extraOf = (s) => (String(s || '').match(/^extra[\s_-]*(.+)$/i) || [])[1] || '' // "extra_protein" / "Extra side" → what it's an extra of
 function kitchenTally(orders, offer) {
-  // The menu's own names for its groups, in the order it asks them.
+  // The menu's own groups: name, place in the menu, options, and what a follow-up question depends on.
   const menu = {}
   let n = 0
-  ;(offer?.items || []).forEach((it) => (it.groups || []).forEach((g) => { if (!(g.id in menu)) menu[g.id] = { label: g.label, order: n++ } }))
-  const items = {}, groups = {}, named = {}, seen = []
+  ;(offer?.items || []).forEach((it) => (it.groups || []).forEach((g) => {
+    const m = (menu[g.id] ||= { label: g.label, order: n++, options: new Set(), requires: g.requires || null })
+    ;(g.options || []).forEach((o) => m.options.add(o.name))
+  }))
+  const items = {}, counts = {}, named = {}, seen = []
   orders.forEach((o) => (o.boxes || []).forEach((b) => {
     items[b.item] = (items[b.item] || 0) + 1
-    const keys = Object.keys(b.choices || {})
+    const ch = b.choices || {}
+    const keys = Object.keys(ch)
     // A box's summary names its groups in the same order ("Base: …; Protein: …"): the names as ordered, if the menu has changed since.
     const parts = String(b.summary || '').split('; ').map((s) => s.split(': ')[0])
     keys.forEach((gid, i) => {
-      if (!groups[gid]) { groups[gid] = {}; seen.push(gid) }
+      if (!counts[gid]) { counts[gid] = {}; seen.push(gid) }
       if (!named[gid] && parts.length === keys.length && parts[i]) named[gid] = parts[i]
-      ;[].concat(b.choices[gid] || []).forEach((name) => { groups[gid][name] = (groups[gid][name] || 0) + 1 })
+      const req = menu[gid]?.requires
+      const each = req ? Math.max(1, (req.groups || []).reduce((s, g2) => s + [].concat(ch[g2] || []).filter((x) => x === req.option).length, 0)) : 1
+      ;[].concat(ch[gid] || []).forEach((name) => { counts[gid][name] = (counts[gid][name] || 0) + each })
     })
   }))
-  const list = seen.map((gid, i) => ({ id: gid, label: menu[gid]?.label || named[gid] || prettyGroup(gid), order: menu[gid] ? menu[gid].order : 1000 + i, rows: byCount(groups[gid]) }))
-    .filter((g) => g.rows.length).sort((a, b) => a.order - b.order)
-  const where = {}
-  list.forEach((g) => g.rows.forEach(([name, c]) => { (where[name] ||= []).push([g.label, c]) }))
-  const all = Object.entries(where).filter(([, w]) => w.length > 1)
-    .map(([name, w]) => [name, w.reduce((s, [, c]) => s + c, 0), w]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-  return { items: byCount(items), groups: list, all }
+  const labelOf = (gid) => menu[gid]?.label || named[gid] || prettyGroup(gid)
+  const isExtra = (gid) => !!(extraOf(gid) || extraOf(labelOf(gid)))
+  // Each extra group goes into the group it is an extra of: the one with the same options (Protein for Extra protein), else the same name.
+  const ids = [...new Set([...Object.keys(menu), ...seen])]
+  const parentOf = {}
+  seen.filter(isExtra).forEach((gid) => {
+    const others = ids.filter((c) => c !== gid && !isExtra(c))
+    let best = null, most = 0
+    const opts = menu[gid]?.options
+    if (opts?.size) others.forEach((c) => { const k = [...opts].filter((x) => menu[c]?.options.has(x)).length; if (k > most) { best = c; most = k } })
+    const stem = norm(extraOf(gid) || extraOf(labelOf(gid)))
+    best ||= others.find((c) => norm(c) === stem || norm(labelOf(c)) === stem) || null
+    if (best) parentOf[gid] = best
+  })
+  const blocks = {}
+  seen.forEach((gid) => {
+    const into = parentOf[gid] || gid
+    const blk = (blocks[into] ||= { id: into, label: labelOf(into), order: menu[into] ? menu[into].order : 1000 + Math.max(0, seen.indexOf(into)), rows: {} })
+    Object.entries(counts[gid]).forEach(([name, c]) => {
+      const r = (blk.rows[name] ||= { total: 0, extra: 0 })
+      r.total += c
+      if (parentOf[gid]) r.extra += c
+    })
+  })
+  const list = Object.values(blocks).map((b) => {
+    const rows = Object.entries(b.rows).sort((x, y) => y[1].total - x[1].total || x[0].localeCompare(y[0]))
+    return { ...b, rows, extras: rows.some(([, r]) => r.extra) }
+  }).filter((b) => b.rows.length).sort((a, b) => a.order - b.order)
+  return { items: byCount(items), groups: list }
 }
 const groupHead = 'border-b border-line pb-1 text-[11px] font-semibold uppercase tracking-wider text-fg/60'
 function KitchenList({ rows, pages }) {
@@ -114,18 +146,18 @@ function KitchenList({ rows, pages }) {
             {t.groups.map((g) => (
               <div key={g.id} className="mb-4 break-inside-avoid" data-kitchen-group={g.id}>
                 <p className={groupHead}>{g.label}</p>
-                <ul className="mt-1 space-y-0.5 text-sm">{g.rows.map(([n, c]) => <li key={n} className="flex justify-between gap-3" data-kitchen-row={n}><span className="text-fg/75">{n}</span><span className="font-medium tabular-nums">{c}</span></li>)}</ul>
+                <ul className="mt-1 space-y-0.5 text-sm">
+                  {g.rows.map(([n, r]) => (
+                    <li key={n} className="flex items-baseline gap-x-2" data-kitchen-row={n}>
+                      <span className="min-w-0 flex-1 text-fg/75">{n}</span>
+                      <span className="font-medium tabular-nums" data-kitchen-count>{r.total}</span>
+                      {g.extras ? <span className="w-[4.75rem] shrink-0 text-xs text-fg/55" data-kitchen-extra>{r.extra ? `(${r.extra} extra)` : ''}</span> : null}
+                    </li>
+                  ))}
+                </ul>
               </div>
             ))}
           </div>
-          {t.all.length ? (
-            <div className="mt-1" data-kitchen-all>
-              <p className={groupHead}>In all <span className="font-normal normal-case tracking-normal text-fg/50">· chosen in more than one group</span></p>
-              <ul className="mt-1 grid gap-x-8 gap-y-0.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                {t.all.map(([n, c, w]) => <li key={n} className="flex justify-between gap-3" data-kitchen-total={n}><span className="text-fg/75">{n} <span className="text-xs text-fg/50">({w.map(([l, k]) => `${l} ${k}`).join(' + ')})</span></span><span className="font-medium tabular-nums">{c}</span></li>)}
-              </ul>
-            </div>
-          ) : null}
         </>
       ) : <p className="mt-1 text-sm text-fg/60">Nothing paid yet.{waiting.length ? ' Tick the box to count the orders awaiting bank transfer.' : ''}</p>}
     </div>

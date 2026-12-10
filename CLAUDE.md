@@ -168,9 +168,10 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
 
 ### Eleventh batch (2026-12-10, evening) — "I need the pre order kitchen list grouped by component so bases proteins etc"
 Built + verified on branch `claude/creative-platform-scan-03hsi4`; **merge to `main` on her word**. See the fifth follow-on under the 3 Dec session.
-40. ✅ **The Pre-orders kitchen list is grouped by part of the menu** (Base, Protein, Toppings, Extra protein, Steak; a pop-up's own
-    groups), each ingredient counted in its block, most used first, with an "In all" total for anything picked in two blocks; orders
-    awaiting a bank transfer count too (one tick box shows paid only).
+40. ✅ **The Pre-orders kitchen list is grouped by part of the menu** (Base, Protein, Toppings, Steak; a pop-up's own groups), each
+    ingredient counted in its block, most used first; orders awaiting a bank transfer count too (one tick box shows paid only). Her
+    follow-up, same evening: **"Don't separate extras that's confusing the extras should be defined next to the full quantity"** → extras
+    are counted in their main block, the full quantity with the extras beside it ("Beef mince 5 (1 extra)"); no Extra block, no "In all".
 
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
@@ -512,20 +513,26 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
 - **Frontend only (`pages/Preorders.jsx` `KitchenList` + `kitchenTally`):** one block per choice group in the order the menu asks, named
   by the order page's own labels (`pages.pages[].offer.items[].groups`, found by the orders' `offer_slug`, else title, else the main page;
   if a group has gone from the menu, the label comes from the box's own `summary` ("Base: …; Protein: …", same order as `choices`), else the
-  id made readable). Rows = name × count, most used first, ties A–Z. **"In all"** (`[data-kitchen-all]`): a name in two or more blocks gets
-  one total with where it comes from ("Steak 6 (Protein 5 + Extra protein 1)"). A half-and-half bowl counts once in each base (counts are
-  picks, never halves). **Orders awaiting a bank transfer count by default**; the tick box `[data-kitchen-waiting]` ("Count the order
-  awaiting bank transfer (10 boxes)") turns them off; the Boxes line says "(including 10 awaiting payment)". Cancelled orders and unpaid card
-  attempts never count. Blocks flow in CSS columns (`columns-1 sm:columns-2 lg:columns-3`, `break-inside-avoid`) so a long Toppings block
-  doesn't leave a gap beside Base and Protein. Test hooks: `[data-kitchen-group=<id>]`, `[data-kitchen-row=<name>]`,
-  `[data-kitchen-total=<name>]`, `[data-kitchen-boxes]`.
-- **FAQ (rule #3):** Support "How does the kitchen list on Pre-orders work?" (new) + the pop-up answer's kitchen-list line; public `/faq`
-  pre-orders paragraph ("part by part of your menu").
+  id made readable). Rows = name × count, most used first, ties A–Z. **Extras are folded into their main block** (her follow-up: "Don't
+  separate extras that's confusing the extras should be defined next to the full quantity"; the first cut had an Extra protein block + an
+  "In all" section): a group whose id or label starts "extra" goes into the group with the most shared option names (Extra protein →
+  Protein, Extra side → Sides), else the one whose id/label matches the rest of its name; rows show the full quantity with `(N extra)` beside
+  it (`[data-kitchen-extra]`, a slot only in blocks that have extras). **A follow-up question (`requires`, e.g. Steak: Medium / Well done)
+  counts once per required option in the box**, so a bowl with steak + extra steak counts 2 and the Steak block adds up to the steaks. A
+  half-and-half bowl counts once in each base (counts are picks, never halves). **Orders awaiting a bank transfer count by default**; the tick
+  box `[data-kitchen-waiting]` ("Count the order awaiting bank transfer (10 boxes)") turns them off; the Boxes line says "(including 10
+  awaiting payment)". Cancelled orders and unpaid card attempts never count. Blocks flow in CSS columns (`columns-1 sm:columns-2
+  lg:columns-3`, `break-inside-avoid`) so a long Toppings block doesn't leave a gap beside Base and Protein. Test hooks:
+  `[data-kitchen-group=<id>]`, `[data-kitchen-row=<name>]`, `[data-kitchen-count]`, `[data-kitchen-extra]`, `[data-kitchen-boxes]`.
+- **FAQ (rule #3):** Support "How does the kitchen list on Pre-orders work?" (new: extras beside the full quantity, steaks counted per steak)
+  + the pop-up answer's kitchen-list line; public `/faq` pre-orders paragraph ("part by part of your menu").
 - **Verified:** `scratchpad/ife/kl_e2e.cjs` (boot `kl_boot.sh` = fresh DB, her account, Ife's restored order) **49/49** laptop 1280 + phone
-  390: Ife's 10 awaiting + a paid 2-bowl order (steak as protein and extra, a half-and-half) + a cancelled one + a Christmas order; blocks in
-  menu order with her labels, every count against a count made straight from `RESTORED_ORDERS` in Python, most used first, cancelled left
-  out, In all (Steak 6, Beef mince 5, Blackened prawns 2) with its breakdown, untick = paid only (2 bowls, In all just Steak 2), tick again,
-  the Christmas day = one Trays block with each tray × 2, no sideways scroll, zero page errors. Screenshots dark + light. No backend change.
+  390: Ife's 10 awaiting + a paid 2-bowl order (steak as protein and extra, a half-and-half) + a cancelled one (with an extra) + a Christmas
+  order + a pop-up from the Soulfood template moved to Fri 18 Dec (extra proteins + two extra sides); blocks Base, Protein, Toppings, Steak
+  with her labels, counts checked against a count made straight from `RESTORED_ORDERS` in Python, Protein "Steak 6 (1 extra) · Beef mince 5
+  (1 extra) · Blackened prawns 2 (1 extra) · Chicken mince 2", Steak block Medium 3 + Well done 3 = 6, no extras column on Base/Toppings,
+  cancelled left out, untick = paid only, the pop-up = Protein / Sides / Dessert with "Sweet potato yams 4 (2 extra)", Christmas = one Trays
+  block, rows on one line, no sideways scroll, zero page errors. Screenshots dark + light. No backend change.
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
