@@ -52,32 +52,82 @@ const siteUrl = (user) => {
   return w ? w.replace(/\/$/, '').replace(/^(?!https?:\/\/)/, 'https://') : ''
 }
 
-/* The kitchen list for one day of one order page: how many of each box and every portion inside them, across the
-   paid orders (bank transfers still waiting are counted separately), so the shop and the cook are a read-off. */
-function KitchenList({ rows }) {
+/* The kitchen list for one day of one order page, grouped the way the menu asks (Base, Protein, Toppings, Extra protein, Steak; a pop-up's
+   own groups), each ingredient counted inside its group, most used first, so the shop and the cook are a read-off. Something chosen in more
+   than one group (Steak as the protein and as an extra) also gets one total under "In all". Orders still awaiting a bank transfer count too
+   unless that box is unticked: the shop is the day before, and they're usually paid by the morning. */
+const prettyGroup = (id) => { const s = String(id || '').replace(/[_-]+/g, ' ').trim(); return s ? s[0].toUpperCase() + s.slice(1) : 'Other' }
+const byCount = (obj) => Object.entries(obj).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+function kitchenTally(orders, offer) {
+  // The menu's own names for its groups, in the order it asks them.
+  const menu = {}
+  let n = 0
+  ;(offer?.items || []).forEach((it) => (it.groups || []).forEach((g) => { if (!(g.id in menu)) menu[g.id] = { label: g.label, order: n++ } }))
+  const items = {}, groups = {}, named = {}, seen = []
+  orders.forEach((o) => (o.boxes || []).forEach((b) => {
+    items[b.item] = (items[b.item] || 0) + 1
+    const keys = Object.keys(b.choices || {})
+    // A box's summary names its groups in the same order ("Base: …; Protein: …"): the names as ordered, if the menu has changed since.
+    const parts = String(b.summary || '').split('; ').map((s) => s.split(': ')[0])
+    keys.forEach((gid, i) => {
+      if (!groups[gid]) { groups[gid] = {}; seen.push(gid) }
+      if (!named[gid] && parts.length === keys.length && parts[i]) named[gid] = parts[i]
+      ;[].concat(b.choices[gid] || []).forEach((name) => { groups[gid][name] = (groups[gid][name] || 0) + 1 })
+    })
+  }))
+  const list = seen.map((gid, i) => ({ id: gid, label: menu[gid]?.label || named[gid] || prettyGroup(gid), order: menu[gid] ? menu[gid].order : 1000 + i, rows: byCount(groups[gid]) }))
+    .filter((g) => g.rows.length).sort((a, b) => a.order - b.order)
+  const where = {}
+  list.forEach((g) => g.rows.forEach(([name, c]) => { (where[name] ||= []).push([g.label, c]) }))
+  const all = Object.entries(where).filter(([, w]) => w.length > 1)
+    .map(([name, w]) => [name, w.reduce((s, [, c]) => s + c, 0), w]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  return { items: byCount(items), groups: list, all }
+}
+const groupHead = 'border-b border-line pb-1 text-[11px] font-semibold uppercase tracking-wider text-fg/60'
+function KitchenList({ rows, pages }) {
+  const [withWaiting, setWithWaiting] = useState(true)
   const live = rows.filter((o) => o.status === 'paid' || o.status === 'collected')
   const waiting = rows.filter((o) => o.status === 'pending_payment' && o.pay_method === 'bank')
-  const tally = (list) => {
-    const items = {}, portions = {}
-    list.forEach((o) => (o.boxes || []).forEach((b) => {
-      items[b.item] = (items[b.item] || 0) + 1
-      Object.values(b.choices || {}).forEach((names) => (names || []).forEach((n) => { portions[n] = (portions[n] || 0) + 1 }))
-    }))
-    return { items: Object.entries(items).sort((a, b) => b[1] - a[1]), portions: Object.entries(portions).sort((a, b) => b[1] - a[1]) }
-  }
-  const t = tally(live)
-  const w = tally(waiting)
-  if (!t.items.length && !w.items.length) return null
+  if (!live.length && !waiting.length) return null
+  // The order page these came from (its slug, else its title; the oldest orders carry no slug and came from the main page).
+  const slug = rows[0]?.offer_slug || '', title = rows[0]?.title || ''
+  const all = pages || []
+  const page = (slug && all.find((p) => p.slug === slug)) || all.find((p) => p.title === title) || (!slug ? all.find((p) => p.main) : null)
+  const t = kitchenTally(withWaiting ? [...live, ...waiting] : live, page?.offer)
+  const waitBoxes = waiting.reduce((s, o) => s + (o.boxes?.length || 0), 0)
   return (
     <div className="border-b border-line bg-parchment/60 px-5 py-4" data-kitchen-list>
-      <p className="label">Kitchen list{waiting.length ? ' · paid orders' : ''}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <p className="label mb-0">Kitchen list</p>
+        {waiting.length ? (
+          <label className="flex items-center gap-2 text-xs text-fg/70" data-kitchen-waiting>
+            <input type="checkbox" checked={withWaiting} onChange={(e) => setWithWaiting(e.target.checked)} />
+            Count {waiting.length === 1 ? 'the order' : `the ${waiting.length} orders`} awaiting bank transfer ({waitBoxes} box{waitBoxes === 1 ? '' : 'es'})
+          </label>
+        ) : null}
+      </div>
       {t.items.length ? (
         <>
-          <p className="mt-1 text-sm"><span className="font-medium">Boxes:</span> {t.items.map(([n, c]) => `${c} × ${n}`).join(' · ')}</p>
-          <ul className="mt-2 grid gap-x-6 gap-y-0.5 text-sm sm:grid-cols-2 lg:grid-cols-3">{t.portions.map(([n, c]) => <li key={n} className="flex justify-between gap-3"><span className="text-fg/75">{n}</span><span className="font-medium tabular-nums">{c}</span></li>)}</ul>
+          <p className="mt-1 text-sm" data-kitchen-boxes><span className="font-medium">Boxes:</span> {t.items.map(([n, c]) => `${c} × ${n}`).join(' · ')}{waiting.length && withWaiting ? <span className="text-fg/55"> (including {waitBoxes} awaiting payment)</span> : null}</p>
+          {/* Columns rather than a grid, so a long block (toppings) doesn't leave a gap beside the short ones. */}
+          <div className="mt-3 columns-1 gap-x-8 sm:columns-2 lg:columns-3">
+            {t.groups.map((g) => (
+              <div key={g.id} className="mb-4 break-inside-avoid" data-kitchen-group={g.id}>
+                <p className={groupHead}>{g.label}</p>
+                <ul className="mt-1 space-y-0.5 text-sm">{g.rows.map(([n, c]) => <li key={n} className="flex justify-between gap-3" data-kitchen-row={n}><span className="text-fg/75">{n}</span><span className="font-medium tabular-nums">{c}</span></li>)}</ul>
+              </div>
+            ))}
+          </div>
+          {t.all.length ? (
+            <div className="mt-1" data-kitchen-all>
+              <p className={groupHead}>In all <span className="font-normal normal-case tracking-normal text-fg/50">· chosen in more than one group</span></p>
+              <ul className="mt-1 grid gap-x-8 gap-y-0.5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                {t.all.map(([n, c, w]) => <li key={n} className="flex justify-between gap-3" data-kitchen-total={n}><span className="text-fg/75">{n} <span className="text-xs text-fg/50">({w.map(([l, k]) => `${l} ${k}`).join(' + ')})</span></span><span className="font-medium tabular-nums">{c}</span></li>)}
+              </ul>
+            </div>
+          ) : null}
         </>
-      ) : <p className="mt-1 text-sm text-fg/60">Nothing paid yet.</p>}
-      {waiting.length ? <p className="mt-2 text-xs text-fg/55">Plus {waiting.length} order{waiting.length === 1 ? '' : 's'} awaiting bank transfer: {w.items.map(([n, c]) => `${c} × ${n}`).join(' · ')}.</p> : null}
+      ) : <p className="mt-1 text-sm text-fg/60">Nothing paid yet.{waiting.length ? ' Tick the box to count the orders awaiting bank transfer.' : ''}</p>}
     </div>
   )
 }
@@ -359,7 +409,7 @@ export default function Preorders() {
             <p className="font-display text-lg">{fmtDate(date)}{title ? <span className="ml-2 text-sm font-normal text-fg/60">{title}</span> : null}</p>
             <p className="text-sm text-fg/60">{rows.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + (o.boxes?.length || 0), 0)} boxes · {fmtMoney(rows.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + (o.total || 0), 0))}</p>
           </div>
-          <KitchenList rows={rows} />
+          <KitchenList rows={rows} pages={pages?.pages} />
           <ul className="divide-y divide-line">
             {rows.map((o) => (
               <li key={o.id} className="px-5 py-4">

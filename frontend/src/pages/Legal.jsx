@@ -498,7 +498,8 @@ export function Faq() {
           cut-off once; every order is priced from that on our side, each box is named by the customer so labelling
           is a read-off, and paid orders land on your calendar and in your inbox. Payments go to your own Stripe
           account, not ours. A pop-up gets its own order page with a closing time and an optional limit on boxes,
-          and a kitchen list adds up every portion for the night. After it closes, a private link lets the people you
+          and a kitchen list adds up every portion for the night, part by part of your menu (bases, proteins,
+          sides). After it closes, a private link lets the people you
           choose still order, while the public page stays closed. A page can run a sale price that ends on a set date,
           offer several collection points with their own time slots, and “Email everyone” sends each customer an update
           about their order (a time slot, a change of plan) in one go.

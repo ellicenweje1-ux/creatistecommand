@@ -166,6 +166,12 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
 39. ✅ **"Full order attached I need it in my system"** (her two screenshots of Ife's ten bowls): put back on her account at start-up,
     exactly as on Ife's screen, awaiting the bank transfer, nothing emailed (Mark paid sends Ife the usual receipt).
 
+### Eleventh batch (2026-12-10, evening) — "I need the pre order kitchen list grouped by component so bases proteins etc"
+Built + verified on branch `claude/creative-platform-scan-03hsi4`; **merge to `main` on her word**. See the fifth follow-on under the 3 Dec session.
+40. ✅ **The Pre-orders kitchen list is grouped by part of the menu** (Base, Protein, Toppings, Extra protein, Steak; a pop-up's own
+    groups), each ingredient counted in its block, most used first, with an "In all" total for anything picked in two blocks; orders
+    awaiting a bank transfer count too (one tick box shows paid only).
+
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
 27. ✅ **Per-invoice shop / prep / cook days** ("my cook days, shop days etc always change"): defaults from Your services, any day per invoice, straight into the Diary + phone.
@@ -496,6 +502,30 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   Ife's order once, the three orders identical, order pages unchanged, nothing emailed. Phone screenshots of Today and Pre-orders, zero page
   errors. Regressions: test_next 51, test_money 32, test_days 56, test_daylists 46, test_invdays 32, test_trap 24 (two of its counts made
   relative: until 11 Dec every fresh test database gets Ife's order on the admin account at start-up).
+- **No version bump** (standing rule).
+
+### Fifth follow-on (10 Dec 2026, evening — the Pre-orders kitchen list grouped by part of the menu)
+- **Her words:** "I need the pre order kitchen list grouped by component so bases proteins etc so I can see the tally of ingredients more
+  easily". Before: one flat list of every name across all groups (a protein and the same extra protein added together), and orders awaiting
+  a bank transfer only as a line ("Plus 1 order awaiting bank transfer: 10 × Build your own bowl"), so Friday (Ife's unpaid ten) showed
+  "Nothing paid yet".
+- **Frontend only (`pages/Preorders.jsx` `KitchenList` + `kitchenTally`):** one block per choice group in the order the menu asks, named
+  by the order page's own labels (`pages.pages[].offer.items[].groups`, found by the orders' `offer_slug`, else title, else the main page;
+  if a group has gone from the menu, the label comes from the box's own `summary` ("Base: …; Protein: …", same order as `choices`), else the
+  id made readable). Rows = name × count, most used first, ties A–Z. **"In all"** (`[data-kitchen-all]`): a name in two or more blocks gets
+  one total with where it comes from ("Steak 6 (Protein 5 + Extra protein 1)"). A half-and-half bowl counts once in each base (counts are
+  picks, never halves). **Orders awaiting a bank transfer count by default**; the tick box `[data-kitchen-waiting]` ("Count the order
+  awaiting bank transfer (10 boxes)") turns them off; the Boxes line says "(including 10 awaiting payment)". Cancelled orders and unpaid card
+  attempts never count. Blocks flow in CSS columns (`columns-1 sm:columns-2 lg:columns-3`, `break-inside-avoid`) so a long Toppings block
+  doesn't leave a gap beside Base and Protein. Test hooks: `[data-kitchen-group=<id>]`, `[data-kitchen-row=<name>]`,
+  `[data-kitchen-total=<name>]`, `[data-kitchen-boxes]`.
+- **FAQ (rule #3):** Support "How does the kitchen list on Pre-orders work?" (new) + the pop-up answer's kitchen-list line; public `/faq`
+  pre-orders paragraph ("part by part of your menu").
+- **Verified:** `scratchpad/ife/kl_e2e.cjs` (boot `kl_boot.sh` = fresh DB, her account, Ife's restored order) **49/49** laptop 1280 + phone
+  390: Ife's 10 awaiting + a paid 2-bowl order (steak as protein and extra, a half-and-half) + a cancelled one + a Christmas order; blocks in
+  menu order with her labels, every count against a count made straight from `RESTORED_ORDERS` in Python, most used first, cancelled left
+  out, In all (Steak 6, Beef mince 5, Blackened prawns 2) with its breakdown, untick = paid only (2 bowls, In all just Steak 2), tick again,
+  the Christmas day = one Trays block with each tray × 2, no sideways scroll, zero page errors. Screenshots dark + light. No backend change.
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
