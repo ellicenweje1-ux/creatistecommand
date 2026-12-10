@@ -39,7 +39,7 @@ function SignIn() {
   const [state, setState] = useState({ status: 'idle', error: '' })
   const send = async (e) => {
     e.preventDefault(); setState({ status: 'sending', error: '' })
-    try { await accountFetch('/login', { method: 'POST', body: JSON.stringify({ email, name, company: '' }) }); setStep('code'); setState({ status: 'idle', error: '' }) } catch (err) { setState({ status: 'error', error: err.message }) }
+    try { await accountFetch('/login', { method: 'POST', body: JSON.stringify({ email, name }) }); setStep('code'); setState({ status: 'idle', error: '' }) } catch (err) { setState({ status: 'error', error: err.message }) }
   }
   const verify = async (e) => {
     e.preventDefault(); setState({ status: 'sending', error: '' })

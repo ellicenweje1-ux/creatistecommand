@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CONTACT, ENQUIRE, HOME_EDIT_PACKAGES, HOURS, LOADED_BAR, PERSONAL_CHEF, PRIVATE_CATERING, RECOMMENDED_BUDGET, SETTINGS, TABLE_MENU, FAQ } from '../content/site.js'
-import { Arrow, Button, Eyebrow, Heading, Reveal, Section } from '../ui.jsx'
+import { Arrow, Button, Eyebrow, Heading, Reveal, Section, SpamTrap } from '../ui.jsx'
 import { prefill } from '../account.js'
 
 /* ── Questions per lane ─────────────────────────────────────────────────────
@@ -120,7 +120,7 @@ function buildPayload(lane, a, c) {
     location: a.venue || a.area || '',
     budget: a.budget ? `${a.budget} per week` : '',
     message: `[${LANE_LABEL[lane]}] via thecreatistecatering.com\n` + lines.join('\n'),
-    company: c.company || '',
+    leave_empty: c.leave_empty || '',
   }
 }
 
@@ -128,7 +128,7 @@ export default function Enquire() {
   const [params, setParams] = useSearchParams()
   const lane = params.get('lane') || ''
   const [answers, setAnswers] = useState({})
-  const [contact, setContact] = useState({ name: '', email: '', phone: '', contact_pref: '', consult_date: '', consult_time: '', message: '', company: '' })
+  const [contact, setContact] = useState({ name: '', email: '', phone: '', contact_pref: '', consult_date: '', consult_time: '', message: '', leave_empty: '' })
   const needsConsult = lane !== 'events'
   const consultWeekend = contact.consult_date && [0, 6].includes(new Date(contact.consult_date + 'T12:00:00').getDay())
   const [state, setState] = useState({ status: 'idle', error: '' })
@@ -265,8 +265,7 @@ export default function Enquire() {
                   <div><label htmlFor="c-pref" className="font-body text-[11px] uppercase tracking-eyebrow text-ivory/70">Preferred contact</label><select id="c-pref" className="field mt-1" value={contact.contact_pref} onChange={(e) => setC('contact_pref', e.target.value)}><option value="">No preference</option><option>Email</option><option>WhatsApp</option><option>Phone call</option></select></div>
                   {needsConsult ? <ConsultPicker contact={contact} setC={setC} weekend={consultWeekend} /> : null}
                   <div className="sm:col-span-2"><label htmlFor="c-msg" className="font-body text-[11px] uppercase tracking-eyebrow text-ivory/70">Anything else</label><textarea id="c-msg" rows={3} className="field mt-1 resize-y" value={contact.message} onChange={(e) => setC('message', e.target.value)} /></div>
-                  {/* Honeypot: real people never see this. */}
-                  <div className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden" aria-hidden="true"><label htmlFor="c-company">Company</label><input id="c-company" tabIndex={-1} autoComplete="off" value={contact.company} onChange={(e) => setC('company', e.target.value)} /></div>
+                  <SpamTrap id="c-leave-empty" value={contact.leave_empty} onChange={(v) => setC('leave_empty', v)} />
                 </div>
 
                 <div className="mt-8 border border-gold/30 bg-ink p-5">

@@ -789,8 +789,8 @@ def place_bank_order(request: Request, token: str, payload: dict = Body(...), db
     if ratelimit.count(f"preorder:{ip}", 600) >= 8:
         raise HTTPException(429, "A few orders have come from here already. Please wait a little while.")
     ratelimit.record(f"preorder:{ip}", 600)
-    if (payload.get("company") or "").strip():  # honeypot
-        return {"ok": True, "public_id": secrets.token_hex(8), "status": "pending_payment"}
+    # No spam trap on orders, ever (see app/spamtrap.py): a hidden box once threw away real orders that
+    # browser autofill had filled in, while the page told the customer it was received.
     order = build_order(owner, payload)
     check_capacity(db, owner, order)
     order.pay_method = "bank"
@@ -827,9 +827,7 @@ def place_order(request: Request, token: str, payload: dict = Body(...), db: Ses
     if ratelimit.count(f"preorder:{ip}", 600) >= 8:
         raise HTTPException(429, "A few orders have come from here already. Please wait a little while.")
     ratelimit.record(f"preorder:{ip}", 600)
-    if (payload.get("company") or "").strip():  # honeypot
-        return {"ok": True, "public_id": secrets.token_hex(8), "status": "pending_payment", "url": ""}
-    offer = find_offer(owner, payload.get("offer") or "")
+    offer = find_offer(owner, payload.get("offer") or "")   # no spam trap on orders (see app/spamtrap.py)
     if payload.get("key"):
         raise HTTPException(422, "Orders through this link are paid by bank transfer.")
     if payments_for(owner, offer) != "stripe":

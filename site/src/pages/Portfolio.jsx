@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CONTACT, GALLERY, KIND_WORDS, PORTFOLIO, SETTINGS } from '../content/site.js'
-import { Arrow, Button, Eyebrow, Frame, Heading, Reveal, Section, asset } from '../ui.jsx'
+import { Arrow, Button, Eyebrow, Frame, Heading, Reveal, Section, SpamTrap, asset } from '../ui.jsx'
 import { EnquireBand } from './Home.jsx'
 import SocialMirror from '../social.jsx'
 import { prefill } from '../account.js'
@@ -172,7 +172,7 @@ function GallerySection() {
    for approval before it appears above; without a token it hands off to email. Google reviews
    can be plugged in beside this later. */
 function ReviewForm() {
-  const [f, setF] = useState({ rating: 0, name: '', email: '', event: '', date: '', comment: '', company: '' })
+  const [f, setF] = useState({ rating: 0, name: '', email: '', event: '', date: '', comment: '', leave_empty: '' })
   useEffect(() => { prefill(setF) }, [])
   const [state, setState] = useState({ status: 'idle', error: '' })
   const set = (k, v) => setF((p) => ({ ...p, [k]: v }))
@@ -209,7 +209,7 @@ function ReviewForm() {
           <div><label htmlFor="rv-event" className="font-body text-[11px] uppercase tracking-eyebrow text-ink/70">What we cooked for</label><input id="rv-event" className="field-ivory mt-1" placeholder="A birthday dinner, a team lunch, the week’s batch…" value={f.event} onChange={(e) => set('event', e.target.value)} /></div>
           <div><label htmlFor="rv-date" className="font-body text-[11px] uppercase tracking-eyebrow text-ink/70">Date of the event</label><input id="rv-date" type="date" className="field-ivory mt-1" value={f.date} onChange={(e) => set('date', e.target.value)} /></div>
           <div className="sm:col-span-2"><label htmlFor="rv-text" className="font-body text-[11px] uppercase tracking-eyebrow text-ink/70">Your review <span className="text-gold-deep">*</span></label><textarea id="rv-text" rows={4} className="field-ivory mt-1 resize-y" value={f.comment} onChange={(e) => set('comment', e.target.value)} required /></div>
-          <div className="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true"><label htmlFor="rv-company">Company</label><input id="rv-company" tabIndex={-1} autoComplete="off" value={f.company} onChange={(e) => set('company', e.target.value)} /></div>
+          <SpamTrap id="rv-leave-empty" value={f.leave_empty} onChange={(v) => set('leave_empty', v)} />
           {state.error ? <p className="font-body text-[13px] text-red-600 sm:col-span-2">{state.error}</p> : null}
           <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
             <Button type="submit" variant="ink" disabled={!ready || state.status === 'sending'} className="disabled:cursor-not-allowed disabled:opacity-40">{state.status === 'sending' ? 'Sending…' : 'Send my review'} <Arrow /></Button>

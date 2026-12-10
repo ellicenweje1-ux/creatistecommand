@@ -102,7 +102,7 @@ export default function Christmas({ cfg }) {
   const [qty, setQty] = useState(1)
   const [where, setWhere] = useState('')            // a slot id, or 'delivery'
   const [address, setAddress] = useState('')
-  const [f, setF] = useState({ name: '', email: '', phone: '', allergies: '', note: '', company: '' })
+  const [f, setF] = useState({ name: '', email: '', phone: '', allergies: '', note: '' })
   const [state, setState] = useState({ status: 'idle', error: '' })
   const [showBank, setShowBank] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -332,7 +332,6 @@ export default function Christmas({ cfg }) {
                     <div><label htmlFor="x-email" className="font-body text-[12px] font-medium uppercase tracking-wide text-black/60">Email *</label><input id="x-email" type="email" className="field-ivory mt-1" autoComplete="email" value={f.email} onChange={(e) => setK('email', e.target.value)} /><p className="mt-1 font-body text-[11.5px] text-black/50">Your confirmation and time slot come here.</p></div>
                     <div className="sm:col-span-2"><label htmlFor="x-all" className="font-body text-[12px] font-medium uppercase tracking-wide text-black/60">Allergies & dietary needs</label><input id="x-all" className="field-ivory mt-1" placeholder="Please tell us before you pay" value={f.allergies} onChange={(e) => setK('allergies', e.target.value)} /></div>
                     <div className="sm:col-span-2"><label htmlFor="x-note" className="font-body text-[12px] font-medium uppercase tracking-wide text-black/60">Notes</label><textarea id="x-note" rows={3} className="field-ivory mt-1 resize-y" placeholder="Anything you’d like us to know" value={f.note} onChange={(e) => setK('note', e.target.value)} data-xmas-note /></div>
-                    <div className="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true"><label htmlFor="x-company">Company</label><input id="x-company" tabIndex={-1} autoComplete="off" value={f.company} onChange={(e) => setK('company', e.target.value)} /></div>
                   </div>
                 </div>
                 <p className="font-body text-[12px] leading-relaxed text-black/55">{cfg.terms} <Link to="/terms" className="underline">Terms</Link>.</p>

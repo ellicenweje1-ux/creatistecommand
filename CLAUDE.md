@@ -158,6 +158,12 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
     the 6 Dec receipt button kept on every row (a receipt now also moves the job to booked), spreadsheet downloads; a Money chip on Today.
     Insights + Expenses switched on for her once.
 
+### Tenth batch (2026-12-10) — "This order isn't come in on my end." (screenshot: Ife's Clean Dream order, "Order received")
+Built + verified on branch `claude/creative-platform-scan-03hsi4`, **not merged yet (needs her word)**. See the fourth follow-on under the 3 Dec session.
+38. ✅ **No order, enquiry or review is ever thrown away because the customer's browser filled in their details**: the hidden spam-trap
+    box was called "Company" and Chrome's autofill filled it from a saved address, so Command silently dropped the submission while the
+    page said "received". Orders now have no trap at all; enquiries/reviews/sign-in use a box autofill can't recognise.
+
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
 27. ✅ **Per-invoice shop / prep / cook days** ("my cook days, shop days etc always change"): defaults from Your services, any day per invoice, straight into the Diary + phone.
@@ -419,6 +425,52 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   the branch (0dd6764) and main fast-forwarded to the branch. Pre-merge: `npm run build` clean, the backend loads, the suites above.
 - **For Ellice:** after the deploy, Money (More → Money, or the Money button on Today) leads with the turnover. If the old page shows on the
   phone: close the app fully and open it again (twice).
+- **No version bump** (standing rule).
+
+### Fourth follow-on (10 Dec 2026 — a Clean Dream order the website said was "received" never reached Command: autofill filled the spam trap)
+- **Her words:** "This order isn't come in on my end." Screenshot (a laptop on the live /cleandream): a customer, Ife, several bowls, £98.75,
+  Fri 11 Dec, Delivery, bank transfer, "Order received. Thank you, Ife. … A copy has been emailed to …". Not preview mode.
+- **Cause (proven):** every public form had a hidden off-screen "honeypot" box labelled **Company** (`o-company`, `x-company`, `p-company`,
+  `c-company`, `rv-company`, and Command's own `/enquire/<token>`). **Chrome's address autofill fills a box it reads as "company" from the
+  customer's saved address even when it is off-screen, `tabIndex=-1`, `aria-hidden` and `autocomplete="off"`.** The server treated a filled
+  `company` as a robot and returned a fake 201 without saving or emailing anything, so the page said "received", the customer got no email
+  and nothing reached the chef. A customer with a business name saved in their browser lost every order they placed. The same
+  silent drop applied to enquiries (`public.py`), reviews (`reviews.py`) and sign-in codes (`customers.py`), and to Christmas tray /
+  pop-up orders, since the site went live. **Lost submissions left no trace** (nothing saved, no log line), so how many is unknowable.
+- **Reproduced with Chrome's real autofill:** `Autofill.trigger` over CDP works only on the **full Chromium** (`chromium.launch({channel:
+  'chromium'})`; the default headless shell has no Autofill domain) and only over http(s), after the form has been on screen ~1s. Fields are
+  Chrome's type names (`NAME_FULL`, `COMPANY_NAME`, `EMAIL_ADDRESS`, `PHONE_HOME_WHOLE_NUMBER`, `ADDRESS_HOME_STREET_ADDRESS`…).
+  `scratchpad/ife/ife_e2e.cjs` (`ife_boot.sh`: fresh DB + her account, Command on :8000 with emails captured to `mail.jsonl`, the site built
+  against it on :4174): old code + a saved company → the page says "Order received", **0 orders, 0 emails**; the same with no company → 1
+  order + 2 emails.
+- **Fix:** new `backend/app/spamtrap.py` (`TRAP_KEY = "leave_empty"`, `caught(payload, where)` logs a warning each time). **Orders (bank +
+  card) never use a trap** (they must carry bowls built and priced by the page; losing a real one costs far more than a fake one; the per-IP
+  limit of 8 per 10 min stays). Enquiry / review / customer sign-in check only `leave_empty`; **the old `company` key is ignored
+  everywhere** (a page cached in someone's browser may still send it, filled by autofill). Site: shared `SpamTrap` in `site/src/ui.jsx`
+  (label "Leave this box empty", id `*-leave-empty`, `autoComplete="off"`, `data-1p-ignore`, `data-lpignore`, `data-bwignore`,
+  `data-form-type="other"`) on Enquire + the review form; the trap box and the `company` key are gone from Clean Dream, Christmas and PopUp;
+  Account sign-in no longer sends `company`. Command's `PublicEnquiry.jsx` the same. Either side deploying first is safe (new site sends no
+  `company`; new Command ignores it).
+- **The new Command already showed waiting bank orders** ("N orders waiting for payment" under Waiting for you on Today → Pre-orders, with
+  the Order pages tool on, which hers is), so a saved order could not have been missed: it was never saved.
+- **FAQ (rule #3):** Support "A customer says they placed an order or sent an enquiry, but it isn’t in Command. Why?". Public `/faq` and the
+  site FAQ say nothing about spam checks, so unchanged.
+- **Verified:** `scratchpad/ife/test_trap.py` **24/24** (bank order with `company` saved + both emails, even `leave_empty` on an order saves,
+  card path with `company` takes its normal route, preview unchanged, Pre-orders + Today list it with her name, Mark paid → paid + receipt +
+  Diary day, enquiry with `company` saved + client + email, robot enquiry via `leave_empty` dropped + logged, review same, sign-in same,
+  8-then-429 unchanged). Browser with real Chrome autofill: `ife_e2e.cjs` fixed site → 1 order + 2 emails; **the website as live now
+  against the fixed Command** (worktree of 0306e13 built on :4175, autofill still fills its Company box) → saved + 2 emails; Christmas tray
+  order via autofill on both builds → saved + 2 emails (`ife_xmas.cjs`); `ife_forms.cjs` **15/15** (enquiry + review via autofill: trap box
+  stays empty, both land in Command and the new Enquiries; no Company box on /cleandream, /christmas, /soulfood; zero page errors);
+  `ife_command.cjs` **8/8** (Command's own enquiry page via autofill; phone Today shows "2 orders waiting for payment · Ife" → Pre-orders
+  lists her "awaiting bank transfer"); `ife_account.cjs` (sign-in code emailed, her order in her account). Regressions: test_next 51,
+  test_money 32, test_days 56, test_daylists 46, test_invdays 32; site + Command builds clean.
+- **LESSONS:** never name a spam-trap box after anything a browser or password manager fills (name, email, phone, address, company, title);
+  `autocomplete="off"` does not stop Chrome's address autofill; never silently drop a submission that carries money (orders); a trap
+  must leave a trace when it fires.
+- **For Ellice:** Ife's order is nowhere in Command (it was thrown away before saving, and her "copy" email never went): contact her today
+  for the order (WhatsApp) or ask her to place it again once this is live (orders for Friday stay open until 10am Friday). Anyone else who
+  says they ordered or enquired and isn't in Command may have hit the same thing: check the bank for transfers with no matching order.
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)

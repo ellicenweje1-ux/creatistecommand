@@ -183,7 +183,7 @@ export default function CleanDream() {
   const [dates, setDates] = useState(() => openDates(CLEAN_DREAM.menu))
   const [boxes, setBoxes] = useState([])
   const [stage, setStage] = useState('build') // build | checkout
-  const [f, setF] = useState({ name: '', email: '', phone: '', allergies: '', date: '', fulfilment: 'collection', slot_id: '', delivery_address: '', note: '', company: '' })
+  const [f, setF] = useState({ name: '', email: '', phone: '', allergies: '', date: '', fulfilment: 'collection', slot_id: '', delivery_address: '', note: '' })
   const [state, setState] = useState({ status: 'idle', error: '' })
   const [showBank, setShowBank] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -416,7 +416,6 @@ export default function CleanDream() {
                   <div><label htmlFor="o-email" className="font-body text-[11px] uppercase tracking-eyebrow text-ink/70">Email <span className="text-gold-deep">*</span></label><input id="o-email" type="email" className="field-ivory mt-1" autoComplete="email" value={f.email} onChange={(e) => setK('email', e.target.value)} /></div>
                   <div className="sm:col-span-2"><label htmlFor="o-all" className="font-body text-[11px] uppercase tracking-eyebrow text-ink/70">Allergies & dietary needs</label><input id="o-all" className="field-ivory mt-1" placeholder="Nut allergy for Priya, no dairy for Sam…" value={f.allergies} onChange={(e) => setK('allergies', e.target.value)} /></div>
                   <div className="sm:col-span-2"><label htmlFor="o-note" className="font-body text-[11px] uppercase tracking-eyebrow text-ink/70">Anything else</label><input id="o-note" className="field-ivory mt-1" value={f.note} onChange={(e) => setK('note', e.target.value)} /></div>
-                  <div className="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true"><label htmlFor="o-company">Company</label><input id="o-company" tabIndex={-1} autoComplete="off" value={f.company} onChange={(e) => setK('company', e.target.value)} /></div>
                 </div>
               </div>
             </div>

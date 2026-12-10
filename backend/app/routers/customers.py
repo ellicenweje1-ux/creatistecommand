@@ -18,7 +18,7 @@ import jwt
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .. import config, mailer, ratelimit
+from .. import config, mailer, ratelimit, spamtrap
 from ..database import get_db
 from ..models import Booking, Client, ClientReview, PreOrder, SiteCustomer, User
 from ..utils import EMAIL_RE
@@ -74,7 +74,7 @@ def login(request: Request, token: str, payload: dict = Body(...), db: Session =
     ip = ratelimit.client_ip(request)
     if ratelimit.count(f"cuslogin:{ip}", 600) >= 6:
         raise HTTPException(429, "A few sign-in codes have been requested from here. Please wait a few minutes.")
-    if (payload.get("company") or "").strip():  # honeypot
+    if spamtrap.caught(payload, "sign-in"):   # hidden "leave this box empty" trap (see app/spamtrap.py)
         return {"ok": True, "sent": True}
     email = (payload.get("email") or "").strip().lower()[:255]
     if not email or not EMAIL_RE.match(email):

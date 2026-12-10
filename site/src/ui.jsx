@@ -97,3 +97,18 @@ export function Arrow({ className = 'h-3.5 w-3.5' }) {
     </svg>
   )
 }
+
+/* The spam trap on the enquiry and review forms: a box real people never see. A robot that fills in every box
+   fills this one too, and Command quietly drops what it sent (sent as `leave_empty`).
+   Its id and label must never look like anything a browser or password manager fills in (name, email, phone,
+   address, company…): the old trap was a hidden box called "Company", Chrome's autofill filled it from customers'
+   saved addresses, and their orders were thrown away while the page said "received". Orders have no trap at all. */
+export function SpamTrap({ id, value, onChange }) {
+  return (
+    <div className="absolute -left-[9999px] top-auto h-px w-px overflow-hidden" aria-hidden="true">
+      <label htmlFor={id}>Leave this box empty</label>
+      <input id={id} type="text" tabIndex={-1} autoComplete="off" data-1p-ignore="" data-lpignore="true" data-bwignore="" data-form-type="other"
+        value={value} onChange={(e) => onChange(e.target.value)} />
+    </div>
+  )
+}

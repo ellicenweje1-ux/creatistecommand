@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .. import config, mailer, notify, ratelimit
+from .. import config, mailer, notify, ratelimit, spamtrap
 from ..database import get_db
 from ..models import ActivityLog, Booking, Client, Invoice, Quote, User
 from ..utils import EMAIL_RE, to_dict
@@ -135,9 +135,9 @@ def submit_enquiry(request: Request, token: str, payload: dict = Body(...), db: 
         raise HTTPException(429, "You've sent a few enquiries already — please wait a little while before sending another.")
     ratelimit.record(f"enquiry:{ip}", config.ENQUIRY_RATE_WINDOW)
 
-    # … and a honeypot: real users never see the "company" field, so anything that fills
-    # it is a bot. Pretend it worked (don't tip the bot off) but create nothing.
-    if (payload.get("company") or "").strip():
+    # … and a hidden "leave this box empty" trap: anything that fills it is a robot. Pretend it worked
+    # (don't tip the robot off) but create nothing. (Not the old "company" box: autofill fills that one.)
+    if spamtrap.caught(payload, "enquiry"):
         return {"ok": True, "message": "Thank you — your enquiry has been sent."}
 
     name = (payload.get("name") or "").strip()

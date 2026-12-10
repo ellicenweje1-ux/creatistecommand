@@ -1,7 +1,7 @@
 """Reviews — public testimonials left on the chef's own website, approved before they show.
 
 Public (no login, identified by the chef's enquiry token, like the enquiry form):
-  POST /api/public/review/{token}   leave a review (honeypot + per-IP cap); lands as `pending`
+  POST /api/public/review/{token}   leave a review (hidden spam trap + per-IP cap); lands as `pending`
   GET  /api/public/reviews/{token}  the approved reviews, for the chef's site to display
 Chef:
   GET    /api/reviews               every review (public + chef-entered) with the client name
@@ -13,7 +13,7 @@ from datetime import date as _date
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from .. import config, mailer, notify, ratelimit
+from .. import config, mailer, notify, ratelimit, spamtrap
 from ..auth import get_current_user, require_plan
 from ..database import get_db
 from ..models import Client, ClientReview, User
@@ -60,8 +60,8 @@ def leave_review(request: Request, token: str, payload: dict = Body(...), db: Se
     ip = ratelimit.client_ip(request)
     if ratelimit.count(f"review:{ip}", config.ENQUIRY_RATE_WINDOW) >= config.ENQUIRY_RATE_MAX:
         raise HTTPException(429, "Thank you — that's a few reviews already. Please try again a little later.")
-    # Honeypot: real people never see the "company" field.
-    if (payload.get("company") or "").strip():
+    # Hidden "leave this box empty" trap: real people never see it (see app/spamtrap.py).
+    if spamtrap.caught(payload, "review"):
         ratelimit.record(f"review:{ip}", config.ENQUIRY_RATE_WINDOW)
         return {"ok": True, "message": "Thank you — your review has been sent for approval."}
 

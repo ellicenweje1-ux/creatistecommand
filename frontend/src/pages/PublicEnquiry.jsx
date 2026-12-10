@@ -17,7 +17,7 @@ export default function PublicEnquiry() {
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({
     name: '', email: '', phone: '', event_type: 'Private dinner', date: '', guest_count: '', location: '', budget: '', message: '',
-    company: '', // honeypot — stays empty for real users; bots that fill it are dropped
+    leave_empty: '', // spam trap — stays empty for real people; robots that fill it are dropped (see backend app/spamtrap.py)
   })
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
@@ -52,10 +52,13 @@ export default function PublicEnquiry() {
         ) : (
           <form onSubmit={submit} className="space-y-4 rounded-2xl border border-line bg-card p-6 shadow-card">
             <h1 className="font-display text-xl font-semibold">Tell us about your event</h1>
-            {/* Honeypot: positioned off-screen and hidden from assistive tech + tab order.
-                Real people never fill it; bots that auto-complete every field get dropped. */}
+            {/* Spam trap: off-screen and hidden from assistive tech + tab order; robots that fill every box fill it.
+                Never call it anything a browser autofills (it was "Company", which Chrome filled from people's
+                saved addresses, so their enquiries were thrown away). */}
             <div aria-hidden="true" className="absolute -left-[9999px] top-0 h-0 w-0 overflow-hidden" style={{ pointerEvents: 'none' }}>
-              <label>Company<input type="text" tabIndex={-1} autoComplete="off" value={form.company} onChange={set('company')} /></label>
+              <label htmlFor="enq-leave-empty">Leave this box empty</label>
+              <input id="enq-leave-empty" type="text" tabIndex={-1} autoComplete="off" data-1p-ignore="" data-lpignore="true" data-bwignore="" data-form-type="other"
+                value={form.leave_empty} onChange={set('leave_empty')} />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <Field label="Your name"><Input value={form.name} onChange={set('name')} required /></Field>

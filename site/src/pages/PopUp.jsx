@@ -334,7 +334,7 @@ export default function PopUp({ cfg }) {
   const [info, setInfo] = useState({ payments: 'off', state: invite && API ? 'checking' : localState(cfg.menu), closes_text: closesText(cfg.menu.closes), boxes_left: null, live: false, private: false })
   const [boxes, setBoxes] = useState([])
   const [stage, setStage] = useState('build')
-  const [f, setF] = useState({ name: '', email: '', phone: '', allergies: '', note: '', company: '' })
+  const [f, setF] = useState({ name: '', email: '', phone: '', allergies: '', note: '' })
   const [state, setState] = useState({ status: 'idle', error: '' })
   const [showBank, setShowBank] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -549,7 +549,6 @@ export default function PopUp({ cfg }) {
                     <div><label htmlFor="p-email" className="font-body text-[12px] uppercase tracking-wide text-black/60">Email *</label><input id="p-email" type="email" className="field-ivory mt-1" autoComplete="email" value={f.email} onChange={(e) => setK('email', e.target.value)} /></div>
                     <div className="sm:col-span-2"><label htmlFor="p-all" className="font-body text-[12px] uppercase tracking-wide text-black/60">Allergies & dietary needs</label><input id="p-all" className="field-ivory mt-1" placeholder="Please tell us before you pay" value={f.allergies} onChange={(e) => setK('allergies', e.target.value)} /></div>
                     <div className="sm:col-span-2"><label htmlFor="p-note" className="font-body text-[12px] uppercase tracking-wide text-black/60">Anything else</label><input id="p-note" className="field-ivory mt-1" value={f.note} onChange={(e) => setK('note', e.target.value)} /></div>
-                    <div className="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true"><label htmlFor="p-company">Company</label><input id="p-company" tabIndex={-1} autoComplete="off" value={f.company} onChange={(e) => setK('company', e.target.value)} /></div>
                   </div>
                 </div>
                 <p className="font-body text-[12px] leading-relaxed text-black/55">{cfg.terms} <Link to="/terms" className="underline">Terms</Link>.</p>
