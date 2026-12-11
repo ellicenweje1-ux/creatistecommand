@@ -167,7 +167,7 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
     exactly as on Ife's screen, awaiting the bank transfer, nothing emailed (Mark paid sends Ife the usual receipt).
 
 ### Eleventh batch (2026-12-10, evening) — "I need the pre order kitchen list grouped by component so bases proteins etc"
-Built + verified on branch `claude/creative-platform-scan-03hsi4`; **merge to `main` on her word**. See the fifth follow-on under the 3 Dec session.
+Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 11 Dec 2026 ("Merge")**. See the fifth follow-on under the 3 Dec session.
 40. ✅ **The Pre-orders kitchen list is grouped by part of the menu** (Base, Protein, Toppings, Steak; a pop-up's own groups), each
     ingredient counted in its block, most used first; orders awaiting a bank transfer count too (one tick box shows paid only). Her
     follow-up, same evening: **"Don't separate extras that's confusing the extras should be defined next to the full quantity"** → extras
@@ -533,6 +533,8 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   (1 extra) · Blackened prawns 2 (1 extra) · Chicken mince 2", Steak block Medium 3 + Well done 3 = 6, no extras column on Base/Toppings,
   cancelled left out, untick = paid only, the pop-up = Protein / Sides / Dessert with "Sweet potato yams 4 (2 extra)", Christmas = one Trays
   block, rows on one line, no sideways scroll, zero page errors. Screenshots dark + light. No backend change.
+- **MERGED to `main` on 11 Dec 2026 ("Merge")**: a fast-forward (main had not moved since fa685a7). Pre-merge: `npm run build` clean, the
+  backend loads, the 49/49 run above.
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
