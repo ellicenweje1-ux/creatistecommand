@@ -19,7 +19,7 @@ export const CONTACT = {
   tiktok: 'thecreatistecatering',
   linktree: 'https://linktr.ee/thecreatistecatering', // TODO Ellice: confirm the Linktree URL
   whatsapp: '447471081237', // the number from the Clean Dream menu, in international digits
-  area: 'Based in Slough, serving West London, Surrey and Berkshire', // TODO Ellice: confirm wording
+  area: 'Based in West London, serving all areas in London, Berkshire, Surrey and surrounding areas',
 }
 
 /* The main menu. Each title opens a dropdown of that page's sections (desktop: hover; phone: tap the +).
@@ -692,7 +692,7 @@ export const CHEF = {
     ['Standards', 'Reputable, reliable and conscientious'],
     ['Education', 'BSc Food Science with Business; MSc Food Business Management (in progress)'],
     ['Experience', '8 plus years in food service and at large FMCG companies, including time as a Food Product Developer'],
-    ['Based', 'Slough, serving West London, Surrey and Berkshire'],
+    ['Based', 'West London, serving all areas in London, Berkshire, Surrey and surrounding areas'],
   ],
   accreditations: [
     // TODO Ellice: add each certificate as { name, issuer, year, file: '/docs/….pdf' }
@@ -977,7 +977,7 @@ export const FAQ = {
       'It works for every service, Clean Dream included. Each needs some notice (personal chef services usually a week, private catering two weeks), and the calendar shows the first date you can ask for.',
     ] },
     { q: 'Which areas do you cover?', a: [
-      'We are based in London and travel across the city and the surrounding areas.',
+      'We are based in West London, serving all areas in London, Berkshire, Surrey and surrounding areas.',
       'For events further afield, a travel fee is confirmed at consultation.',
     ] },
     { q: 'How quickly will I hear back?', a: [
