@@ -698,6 +698,7 @@ export const CHEF = {
     // TODO Ellice: add each certificate as { name, issuer, year, file: '/docs/….pdf' }
     { name: 'Level 2 Food Hygiene and Safety for Catering', issuer: 'High Speed Training · issued 11 March 2025, renewal due March 2028', year: '2025', file: '/docs/level-2-food-hygiene-and-safety-for-catering.pdf' },
     { name: 'Food Allergy Online Training', issuer: 'Food Standards Agency · completed 9 September 2018 · 3 hours CPD', year: '2018', file: '/docs/fsa-food-allergy-online-training.jpg' },
+    { name: 'Public liability insurance', issuer: 'Simply Business · cover up to £1,500,000 · valid 9 December 2026 to 8 December 2027', year: '', file: '/docs/public-liability-insurance-2026.pdf' },
     { name: 'Food hygiene rating', issuer: 'Local authority', year: '' },
   ],
 }
