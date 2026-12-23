@@ -174,9 +174,9 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
     are counted in their main block, the full quantity with the extras beside it ("Beef mince 5 (1 extra)"); no Extra block, no "In all".
 
 ### Twelfth batch (2026-12-23) — "Using my invoice system in Creatiste command can you generate the breakdown as follows in the excel sheet you created attached. And save as draft so I can amend"
-Built + verified on branch `claude/creative-platform-scan-03hsi4`; **NOT merged yet** (the draft reaches her live account only after her
-"Merge" + the Render redeploy). See the sixth follow-on under the 3 Dec session.
-41. 🛠️ **A draft invoice on her account from the "Meal prices" tab of her Claude Sheet "Caroline fight camp meal costing"**: first made
+Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 23 Dec 2026 ("Merge")**; the draft lands on her
+live account at the Render restart. See the sixth follow-on under the 3 Dec session.
+41. ✅ **A draft invoice on her account from the "Meal prices" tab of her Claude Sheet "Caroline fight camp meal costing"**: first made
     for 4 weeks (£430), then her **"No just 1 week 10 meal breakdown please"** → one heading + the five meal lines for ONE week (3 / 2 / 2 /
     2 / 1 = 10 meals, £107.50), the delivery line in the notes, left as a draft for her to amend.
 
@@ -579,6 +579,9 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   test_days 56, test_daylists 46, test_invdays 32, test_trap 24; test_money 31/32 and test_restore fail identically on the code before this
   change (date drift: a "this month" figure and Ife's 11 Dec order date have passed).
 - **No FAQ change** (data on her account, no feature changed). `OWNER_DRAFTS` can be emptied once she has it.
+- **MERGED to `main` on 23 Dec 2026 ("Merge")**: main had moved (8bcfcab..6c5b76c, another session's site changes: insurance certificate,
+  "based in West London"), so `origin/main` was merged into the branch first (124cf75, no conflicts), the one-week change and every run
+  above were made on the merged code, then main fast-forwarded to the branch.
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
