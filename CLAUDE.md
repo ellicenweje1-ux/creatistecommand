@@ -176,8 +176,9 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
 ### Twelfth batch (2026-12-23) — "Using my invoice system in Creatiste command can you generate the breakdown as follows in the excel sheet you created attached. And save as draft so I can amend"
 Built + verified on branch `claude/creative-platform-scan-03hsi4`; **NOT merged yet** (the draft reaches her live account only after her
 "Merge" + the Render redeploy). See the sixth follow-on under the 3 Dec session.
-41. 🛠️ **A draft invoice on her account from the "Meal prices" tab of her Claude Sheet "Caroline fight camp meal costing"**: one
-    heading + the five meal lines for 4 weeks (£430; £107.50 a week), the delivery line in the notes, left as a draft for her to amend.
+41. 🛠️ **A draft invoice on her account from the "Meal prices" tab of her Claude Sheet "Caroline fight camp meal costing"**: first made
+    for 4 weeks (£430), then her **"No just 1 week 10 meal breakdown please"** → one heading + the five meal lines for ONE week (3 / 2 / 2 /
+    2 / 1 = 10 meals, £107.50), the delivery line in the notes, left as a draft for her to amend.
 
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
@@ -556,23 +557,27 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   only (ADMIN_EMAIL + role admin); **once only**: the key goes into `users.job_setup["applied"]` (the `jobs.OWNER_UPDATES` list, kept by
   `PUT /jobs/setup` and the tidy-up), so a draft she deletes never comes back. The draft = what a new invoice in her editor gets: status
   draft, issue date today (Europe/London), number = her own format's next number (`/finance/next-invoice-number`), **moved on past any
-  number already in use** (the count-based next number can clash after a deletion), her default notes after the sheet's two lines, her
-  default deposit %. Rows: a section heading "Fight camp meal plan · 4 weeks · 10 meals a week" + five lines with the 4-week count as qty
-  (12 / 8 / 8 / 8 / 4) and the price per meal, the weekly count in each description ("Mon–Wed (3 a week)"); total £430. Client: linked only
-  when exactly one of her clients has the first name Caroline, else blank for her to choose. No service day, no service: nothing reaches
-  the Diary until she adds one; nothing emailed. To make it one week she changes the counts to 3 / 2 / 2 / 2 / 1 (and the heading).
-  Classic Finance's "invoiced" figure counts drafts (as for any draft she makes); the new Money turnover, paid and owed don't change.
-- **Verified:** `scratchpad/caroline/test_draft.py` **40/40** (one draft after two start-ups, every line/qty/price, £430, notes, deposit,
+  number already in use** (the count-based next number can clash after a deletion), her default notes after the delivery line, her
+  default deposit %. Rows (her "No just 1 week 10 meal breakdown please", before anything went live, so the same key): a section heading
+  "Fight camp meal plan · 1 week · 10 meals" + five lines "Lunch: chicken & brown rice · Mon–Wed" 3 × £10.50, "Lunch: chicken pasta ·
+  Thu–Fri" 2 × £9.50, "Dinner: salmon & sweet potato · Mon–Tue" 2 × £10.50, "Dinner: turkey & mash · Wed–Thu" 2 × £9.50, "Dinner: fillet
+  steak & sweet potato · Fri" 1 × £17; total £107.50; notes = the delivery line. Client: linked only when exactly one of her clients has
+  the first name Caroline, else blank for her to choose. No service day, no service: nothing reaches the Diary until she adds one; nothing
+  emailed. Classic Finance's "invoiced" figure counts drafts (as for any draft she makes); the new Money turnover, paid and owed don't change.
+  (Command prints money without a trailing zero, "£107.5", on every invoice: house `fmtMoney`, unchanged.)
+- **Verified:** `scratchpad/caroline/test_draft.py` **40/40** (one draft after two start-ups, every line/qty/price, £107.50, 10 meals, notes, deposit,
   number, marker, nothing emailed, Money/Today/Paid & booked/summary answer, Save draft + sync with no day books nothing, deleted = not
   back even after a Your-services save, one Caroline linked, two Carolines / a "Carolina" / another chef's Caroline not, another chef
   untouched, her own number format "23DDMMYY" = what her editor showed and the next one moves on, a used number skipped, a failure inside
-  never stops start-up); **drill on a database made by the live code** (worktree of 7fb76a6: four real-shaped invoices, one deleted so the
+  never stops start-up); **drill on a database made by the live code** (worktree of 6c5b76c: four real-shaped invoices, one deleted so the
   editor's next number was taken, a synced paid job) booted twice with the new code **24/24** (every existing invoice identical in every
   column, one draft numbered past the clash, linked, bookings unchanged, paid/owed/turnover unchanged, services kept); browser
   `scratchpad/caroline/e2e.cjs` (`boot.sh` + `seed.py`: her account in the new Command with her tools) **26/26** laptop 1280 + phone 390:
-  Money → Drafts row with Caroline and £430, the editor shows the heading, the five lines, £430, the notes, Caroline, draft, "Save draft";
-  Preview shows the client's invoice (heading, five meals, £430, Bill to Caroline) and keeps it a draft; on the phone steak 4 → 1 = £379,
-  Save draft keeps one draft and the editor open; no sideways scroll, zero page errors, nothing emailed.
+  Money → Drafts row with Caroline and £107.50, the editor shows the heading, the five lines, £107.50, the notes, Caroline, draft, "Save
+  draft"; Preview shows the client's invoice (heading, five meals, £107.50, Bill to Caroline) and keeps it a draft; on the phone steak 1 → 2
+  = £124.50, Save draft keeps one draft and the editor open; no sideways scroll, zero page errors, nothing emailed. Regressions: test_next 51,
+  test_days 56, test_daylists 46, test_invdays 32, test_trap 24; test_money 31/32 and test_restore fail identically on the code before this
+  change (date drift: a "this month" figure and Ife's 11 Dec order date have passed).
 - **No FAQ change** (data on her account, no feature changed). `OWNER_DRAFTS` can be emptied once she has it.
 - **No version bump** (standing rule).
 

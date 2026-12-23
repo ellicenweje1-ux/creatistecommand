@@ -319,7 +319,8 @@ def sync_booking(invoice_id: int, db: Session = Depends(get_db), user=Depends(re
 # ───────────── drafts put on the platform owner's own account, once ─────────────
 # Ellice, 23 Dec 2026: "Using my invoice system in Creatiste command can you generate the breakdown as follows in the excel
 # sheet … And save as draft so I can amend" (her Sheet "Caroline fight camp meal costing", tab Meal prices: five meal sets a
-# week, £107.50 a week, £430 for 4 weeks, delivery 65p a mile discounted for a social media collaboration). Each draft is
+# week, £107.50 a week, delivery 65p a mile discounted for a social media collaboration), then "No just 1 week 10 meal
+# breakdown please" (so one week of 10 meals, not the sheet's 4-week figure). Each draft is
 # added at start-up once: its key goes into job_setup["applied"] (kept by every save of her setup), so a draft she deletes
 # never comes back. Numbered, dated and seeded with her default notes and deposit exactly as a new invoice in the editor is.
 # Status draft: nothing is sent or emailed, and it has no service day, so nothing goes in the Diary until she gives it one.
@@ -328,15 +329,14 @@ OWNER_DRAFTS = (
         "key": "draft-caroline-fight-camp-1",
         "client_first_name": "caroline",   # linked only when exactly one of her clients has this first name
         "items": [
-            {"section": True, "description": "Fight camp meal plan · 4 weeks · 10 meals a week"},
-            {"description": "Lunch: chicken & brown rice · Mon–Wed (3 a week)", "qty": 12, "unit_price": 10.5},
-            {"description": "Lunch: chicken pasta · Thu–Fri (2 a week)", "qty": 8, "unit_price": 9.5},
-            {"description": "Dinner: salmon & sweet potato · Mon–Tue (2 a week)", "qty": 8, "unit_price": 10.5},
-            {"description": "Dinner: turkey & mash · Wed–Thu (2 a week)", "qty": 8, "unit_price": 9.5},
-            {"description": "Dinner: fillet steak & sweet potato · Fri (1 a week)", "qty": 4, "unit_price": 17.0},
+            {"section": True, "description": "Fight camp meal plan · 1 week · 10 meals"},
+            {"description": "Lunch: chicken & brown rice · Mon–Wed", "qty": 3, "unit_price": 10.5},
+            {"description": "Lunch: chicken pasta · Thu–Fri", "qty": 2, "unit_price": 9.5},
+            {"description": "Dinner: salmon & sweet potato · Mon–Tue", "qty": 2, "unit_price": 10.5},
+            {"description": "Dinner: turkey & mash · Wed–Thu", "qty": 2, "unit_price": 9.5},
+            {"description": "Dinner: fillet steak & sweet potato · Fri", "qty": 1, "unit_price": 17.0},
         ],
-        "notes": "£107.50 a week (10 meals a week) for 4 weeks.\n"
-                 "Delivery: 65p per mile, discounted in exchange for social media collaboration.",
+        "notes": "Delivery: 65p per mile, discounted in exchange for social media collaboration.",
     },
 )
 
