@@ -1833,6 +1833,8 @@ Command** (matched by the email used on invoices); the £15 is **non-refundable,
   1280, 30fps, AAC 96k, faststart + a poster jpg into `site/public/videos/`; Cloudflare Pages refuses files over 25 MB) for each, then list
   `{ src: '/videos/clean-dream-1.mp4', poster: '/videos/clean-dream-1.jpg' }` ×3 in `CLEAN_DREAM.videos`. Playwright's chromium here does play
   H.264 MP4. Getting them from her: send each to herself on WhatsApp (it shrinks them), save from WhatsApp, attach; or trim in Photos.
+- **Insurance certificate (2026-12-14):** her Simply Business public liability certificate (9 Dec 2026 to 8 Dec 2027; cover amount left off the page at her request) is in
+  `CHEF.accreditations` with a View link to `site/public/docs/public-liability-insurance-2026.pdf`. **On renewal (Dec 2027) swap the PDF + dates.**
 - **Soulfood Friday 2.0 flyer on What's Up (sixteenth batch):** her flyer (`site/public/flyers/soulfood-friday-2.webp`, 1080x1350) now has a **featured block** on
   `/whats-up` (`Featured` in `WhatsOn.jsx`, `[data-featured="pop-up"]`, id `pop-up` so the nav "Pop-ups & events" link still lands): flyer beside the details, the
   flyer itself and the gold **"RSVP now"** button both link to her Partiful page (`NOW.items[1].cta.href`, new tab, `rel=noreferrer`). **Time and location are marked
