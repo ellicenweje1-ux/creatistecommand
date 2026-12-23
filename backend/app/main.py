@@ -141,6 +141,7 @@ def bootstrap():
     from .routers.jobs import apply_owner_preset  # the platform owner's own service setup, loaded once
     from .routers.nextapp import apply_owner_modules  # one-off changes to her new Command tools
     from .routers.preorders import apply_owner_offers, restore_lost_orders  # her order pages, and orders lost before a fix
+    from .routers.finance import add_owner_drafts  # draft invoices she asked for, put on her account once
     pdb = SessionLocal()
     try:
         apply_owner_preset(pdb)
@@ -151,6 +152,11 @@ def bootstrap():
         except Exception:
             pdb.rollback()
             logging.getLogger("bootstrap").exception("restoring lost orders failed")
+        try:
+            add_owner_drafts(pdb)  # never allowed to stop the app starting either
+        except Exception:
+            pdb.rollback()
+            logging.getLogger("bootstrap").exception("adding owner draft invoices failed")
     finally:
         pdb.close()
     from .scheduler import start_scheduler

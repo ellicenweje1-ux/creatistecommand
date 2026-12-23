@@ -173,6 +173,12 @@ Built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged t
     follow-up, same evening: **"Don't separate extras that's confusing the extras should be defined next to the full quantity"** → extras
     are counted in their main block, the full quantity with the extras beside it ("Beef mince 5 (1 extra)"); no Extra block, no "In all".
 
+### Twelfth batch (2026-12-23) — "Using my invoice system in Creatiste command can you generate the breakdown as follows in the excel sheet you created attached. And save as draft so I can amend"
+Built + verified on branch `claude/creative-platform-scan-03hsi4`; **NOT merged yet** (the draft reaches her live account only after her
+"Merge" + the Render redeploy). See the sixth follow-on under the 3 Dec session.
+41. 🛠️ **A draft invoice on her account from the "Meal prices" tab of her Claude Sheet "Caroline fight camp meal costing"**: one
+    heading + the five meal lines for 4 weeks (£430; £107.50 a week), the delivery line in the notes, left as a draft for her to amend.
+
 ### Fifth batch (2026-12-02) — on the current UI, from her reply to the prototype
 All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merged to `main` on 2 Dec 2026 on Ellice's word (deployed)**; see the 2 Dec session.
 27. ✅ **Per-invoice shop / prep / cook days** ("my cook days, shop days etc always change"): defaults from Your services, any day per invoice, straight into the Diary + phone.
@@ -535,6 +541,39 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   block, rows on one line, no sideways scroll, zero page errors. Screenshots dark + light. No backend change.
 - **MERGED to `main` on 11 Dec 2026 ("Merge")**: a fast-forward (main had not moved since fa685a7). Pre-merge: `npm run build` clean, the
   backend loads, the 49/49 run above.
+- **No version bump** (standing rule).
+
+### Sixth follow-on (23 Dec 2026 — a draft invoice made from her costing sheet, put on her account at start-up)
+- **Her words:** "Using my invoice system in Creatiste command can you generate the breakdown as follows in the excel sheet you created
+  attached. And save as draft so I can amend", with the link to her Claude Sheet "Caroline fight camp meal costing" (an artifact, read
+  through the Claude Docs connector, never written to). Its **"Meal prices"** tab = what the client pays: lunch chicken & brown rice Mon–Wed
+  3 × £10.50, lunch chicken pasta Thu–Fri 2 × £9.50, dinner salmon & sweet potato Mon–Tue 2 × £10.50, dinner turkey & mash Wed–Thu 2 ×
+  £9.50, dinner fillet steak & sweet potato Fri 1 × £17; £107.50 a week (10 meals), £430 for 4 weeks; delivery 65p a mile, discounted for
+  a social media collaboration. Its ingredient cost / margin columns and the "Breakdown" / "Prices" tabs are her own costing and stay OFF the invoice.
+- **No way to write into her live database from here (and never ask for her password)**, so the same pattern as Ife's order:
+  **`finance.OWNER_DRAFTS`** (a tuple of drafts: `key`, `client_first_name`, `items`, `notes`) + **`finance.add_owner_drafts(db)`**, called
+  from `main.bootstrap` after `restore_lost_orders` in its own try/except that logs and rolls back (never stops the app starting). Her account
+  only (ADMIN_EMAIL + role admin); **once only**: the key goes into `users.job_setup["applied"]` (the `jobs.OWNER_UPDATES` list, kept by
+  `PUT /jobs/setup` and the tidy-up), so a draft she deletes never comes back. The draft = what a new invoice in her editor gets: status
+  draft, issue date today (Europe/London), number = her own format's next number (`/finance/next-invoice-number`), **moved on past any
+  number already in use** (the count-based next number can clash after a deletion), her default notes after the sheet's two lines, her
+  default deposit %. Rows: a section heading "Fight camp meal plan · 4 weeks · 10 meals a week" + five lines with the 4-week count as qty
+  (12 / 8 / 8 / 8 / 4) and the price per meal, the weekly count in each description ("Mon–Wed (3 a week)"); total £430. Client: linked only
+  when exactly one of her clients has the first name Caroline, else blank for her to choose. No service day, no service: nothing reaches
+  the Diary until she adds one; nothing emailed. To make it one week she changes the counts to 3 / 2 / 2 / 2 / 1 (and the heading).
+  Classic Finance's "invoiced" figure counts drafts (as for any draft she makes); the new Money turnover, paid and owed don't change.
+- **Verified:** `scratchpad/caroline/test_draft.py` **40/40** (one draft after two start-ups, every line/qty/price, £430, notes, deposit,
+  number, marker, nothing emailed, Money/Today/Paid & booked/summary answer, Save draft + sync with no day books nothing, deleted = not
+  back even after a Your-services save, one Caroline linked, two Carolines / a "Carolina" / another chef's Caroline not, another chef
+  untouched, her own number format "23DDMMYY" = what her editor showed and the next one moves on, a used number skipped, a failure inside
+  never stops start-up); **drill on a database made by the live code** (worktree of 7fb76a6: four real-shaped invoices, one deleted so the
+  editor's next number was taken, a synced paid job) booted twice with the new code **24/24** (every existing invoice identical in every
+  column, one draft numbered past the clash, linked, bookings unchanged, paid/owed/turnover unchanged, services kept); browser
+  `scratchpad/caroline/e2e.cjs` (`boot.sh` + `seed.py`: her account in the new Command with her tools) **26/26** laptop 1280 + phone 390:
+  Money → Drafts row with Caroline and £430, the editor shows the heading, the five lines, £430, the notes, Caroline, draft, "Save draft";
+  Preview shows the client's invoice (heading, five meals, £430, Bill to Caroline) and keeps it a draft; on the phone steak 4 → 1 = £379,
+  Save draft keeps one draft and the editor open; no sideways scroll, zero page errors, nothing emailed.
+- **No FAQ change** (data on her account, no feature changed). `OWNER_DRAFTS` can be emptied once she has it.
 - **No version bump** (standing rule).
 
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)

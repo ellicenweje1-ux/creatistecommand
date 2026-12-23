@@ -1,6 +1,7 @@
 """Invoices, expenses and finance reporting."""
 import uuid
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
@@ -313,3 +314,66 @@ def sync_booking(invoice_id: int, db: Session = Depends(get_db), user=Depends(re
     inv.booking_id = bk.id
     db.commit()
     return {"ok": True, "booking_id": bk.id, "created": created, "where": job_where(db, owner, bk)}
+
+
+# ───────────── drafts put on the platform owner's own account, once ─────────────
+# Ellice, 23 Dec 2026: "Using my invoice system in Creatiste command can you generate the breakdown as follows in the excel
+# sheet … And save as draft so I can amend" (her Sheet "Caroline fight camp meal costing", tab Meal prices: five meal sets a
+# week, £107.50 a week, £430 for 4 weeks, delivery 65p a mile discounted for a social media collaboration). Each draft is
+# added at start-up once: its key goes into job_setup["applied"] (kept by every save of her setup), so a draft she deletes
+# never comes back. Numbered, dated and seeded with her default notes and deposit exactly as a new invoice in the editor is.
+# Status draft: nothing is sent or emailed, and it has no service day, so nothing goes in the Diary until she gives it one.
+OWNER_DRAFTS = (
+    {
+        "key": "draft-caroline-fight-camp-1",
+        "client_first_name": "caroline",   # linked only when exactly one of her clients has this first name
+        "items": [
+            {"section": True, "description": "Fight camp meal plan · 4 weeks · 10 meals a week"},
+            {"description": "Lunch: chicken & brown rice · Mon–Wed (3 a week)", "qty": 12, "unit_price": 10.5},
+            {"description": "Lunch: chicken pasta · Thu–Fri (2 a week)", "qty": 8, "unit_price": 9.5},
+            {"description": "Dinner: salmon & sweet potato · Mon–Tue (2 a week)", "qty": 8, "unit_price": 10.5},
+            {"description": "Dinner: turkey & mash · Wed–Thu (2 a week)", "qty": 8, "unit_price": 9.5},
+            {"description": "Dinner: fillet steak & sweet potato · Fri (1 a week)", "qty": 4, "unit_price": 17.0},
+        ],
+        "notes": "£107.50 a week (10 meals a week) for 4 weeks.\n"
+                 "Delivery: 65p per mile, discounted in exchange for social media collaboration.",
+    },
+)
+
+
+def add_owner_drafts(db: Session) -> int:
+    """Put OWNER_DRAFTS on the platform owner's account (her catering business), each once. Sends nothing."""
+    owner = db.query(User).filter(User.email == config.ADMIN_EMAIL.lower(), User.role == "admin").first()
+    if not owner or not owner.job_setup:
+        return 0   # her setup is loaded first at start-up: without it there is nowhere to note a draft as done
+    today = datetime.now(ZoneInfo(config.ONBOARDING_TZ)).date()
+    added = 0
+    for d in OWNER_DRAFTS:
+        applied = list((owner.job_setup or {}).get("applied") or [])
+        if d["key"] in applied:
+            continue
+        first = d.get("client_first_name", "").strip().lower()
+        matches = [c.id for c in db.query(Client).filter(Client.user_id == owner.id).all()
+                   if first and (c.name or "").strip().lower().split()[:1] == [first]]
+        # The number her editor would show next; moved on if an invoice already has it (an old one was deleted).
+        fmt = effective_doc_format(owner, "invoice")
+        taken = {n for (n,) in db.query(Invoice.number).filter(Invoice.user_id == owner.id).all()}
+        seq = next_doc_seq(db, Invoice, owner.id)
+        number = render_doc_number(fmt, seq, today)
+        for _ in range(100):
+            if number not in taken:
+                break
+            seq += 1
+            number = render_doc_number(fmt, seq, today)
+        default_notes = (owner.invoice_notes_default or "").strip()
+        pct = owner.invoice_deposit_percent or 0
+        db.add(Invoice(
+            user_id=owner.id, client_id=matches[0] if len(matches) == 1 else None, number=number, status="draft",
+            issue_date=today.isoformat(), items=[{"id": uuid.uuid4().hex[:12], **it} for it in d["items"]],
+            notes=d["notes"] + (f"\n\n{default_notes}" if default_notes else ""),
+            deposit_type="percent" if pct else "", deposit_value=pct,
+        ))
+        owner.job_setup = {**owner.job_setup, "applied": applied + [d["key"]]}
+        db.commit()
+        added += 1
+    return added
