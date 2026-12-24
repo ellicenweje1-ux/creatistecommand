@@ -202,23 +202,29 @@ function Process() {
   )
 }
 
-/* Home highlight: the reviews she has approved AND chosen to feature in Command (Reviews page), rotating; her own quote stands in until then. */
+/* Home highlight: the reviews she has approved AND chosen to feature in Command (Reviews page), rotating; with none featured,
+   her newest approved reviews; with no reviews at all, the section is left out. */
 const REVIEWS_API = SETTINGS.apiBase && SETTINGS.enquiryToken ? `${SETTINGS.apiBase}/api/public/reviews/${SETTINGS.enquiryToken}` : ''
 function KindWords() {
-  const [live, setLive] = useState([])
+  const [approved, setApproved] = useState([])
   const [i, setI] = useState(0)
   useEffect(() => {
     if (!REVIEWS_API) return
-    fetch(REVIEWS_API).then((r) => (r.ok ? r.json() : null)).then((j) => j && setLive((j.reviews || []).filter((x) => x.featured && x.comment))).catch(() => {})
+    fetch(REVIEWS_API).then((r) => (r.ok ? r.json() : null)).then((j) => j && setApproved((j.reviews || []).filter((x) => x.comment))).catch(() => {})
   }, [])
-  const quotes = live.length
-    ? live.map((r) => ({ text: r.comment, who: [r.reviewer_name, r.event_name].filter(Boolean).join(' · '), rating: r.rating }))
+  /* The reviews featured for the home page; with none featured, the newest approved reviews (up to three); then any quotes
+     written into KIND_WORDS. Real client words only: with none at all, the section is left out. */
+  const featured = approved.filter((x) => x.featured)
+  const reviews = featured.length ? featured : approved.slice(0, 3)
+  const quotes = reviews.length
+    ? reviews.map((r) => ({ text: r.comment, who: [r.reviewer_name, r.event_name].filter(Boolean).join(' · '), rating: r.rating }))
     : KIND_WORDS.quotes.slice(0, 1)
   useEffect(() => {
     if (quotes.length < 2) return undefined
     const t = setInterval(() => setI((n) => (n + 1) % quotes.length), 8000)
     return () => clearInterval(t)
   }, [quotes.length])
+  if (!quotes.length) return null
   const q = quotes[i % quotes.length]
   return (
     <Section ground="ivory" tight id="testimonials">

@@ -818,10 +818,9 @@ export const MENUS_PAGE = {
 export const KIND_WORDS = {
   eyebrow: 'Client testimonials',
   title: 'What clients remember',
-  quotes: [
-    { text: 'They listened to dietary needs without compromising joy on the plate. Guests are still texting about dessert.', who: 'Host, milestone celebration' },
-    // TODO Ellice: more quotes you have permission to use, as { text, who }
-  ],
+  /* Real client words only. Reviews approved in her account show on their own (newest first); add a quote here only with
+     the client's permission, as { text, who }. (The first build carried a made-up placeholder here; Ellice had it removed.) */
+  quotes: [],
 }
 
 export const ENQUIRE = {

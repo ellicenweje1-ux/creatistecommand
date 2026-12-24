@@ -91,15 +91,17 @@ export default function Portfolio() {
 
       <Section ground="linen" tight id="testimonials">
         <Reveal className="text-center"><Eyebrow className="text-gold-deep">{KIND_WORDS.eyebrow}</Eyebrow><Heading size="md" className="mt-4">{KIND_WORDS.title}</Heading></Reveal>
-        <div className="mx-auto mt-10 grid max-w-5xl gap-6 md:grid-cols-2" data-testimonials>
-          {quotes.map((q, i) => (
-            <Reveal key={`${q.who}-${i}`} delay={i % 2} className={`border border-sand bg-ivory p-8 ${quotes.length === 1 ? 'md:col-span-2 md:mx-auto md:max-w-2xl' : ''}`}>
-              {q.rating ? <StarRow value={q.rating} /> : null}
-              <p className={`font-display text-[20px] leading-snug text-ink/90 sm:text-[24px] ${q.rating ? 'mt-4' : ''}`}>“{q.text}”</p>
-              <p className="mt-5 font-body text-[11px] uppercase tracking-eyebrow text-stone">{q.who}{q.date ? ` · ${new Date(q.date + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}` : ''}</p>
-            </Reveal>
-          ))}
-        </div>
+        {quotes.length ? (
+          <div className="mx-auto mt-10 grid max-w-5xl gap-6 md:grid-cols-2" data-testimonials>
+            {quotes.map((q, i) => (
+              <Reveal key={`${q.who}-${i}`} delay={i % 2} className={`border border-sand bg-ivory p-8 ${quotes.length === 1 ? 'md:col-span-2 md:mx-auto md:max-w-2xl' : ''}`}>
+                {q.rating ? <StarRow value={q.rating} /> : null}
+                <p className={`font-display text-[20px] leading-snug text-ink/90 sm:text-[24px] ${q.rating ? 'mt-4' : ''}`}>“{q.text}”</p>
+                <p className="mt-5 font-body text-[11px] uppercase tracking-eyebrow text-stone">{q.who}{q.date ? ` · ${new Date(q.date + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}` : ''}</p>
+              </Reveal>
+            ))}
+          </div>
+        ) : null}
         <ReviewForm />
       </Section>
       <EnquireBand />

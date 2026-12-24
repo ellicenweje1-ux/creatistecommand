@@ -584,6 +584,21 @@ All built + verified on branch `claude/creative-platform-scan-03hsi4` and **merg
   above were made on the merged code, then main fast-forwarded to the branch.
 - **No version bump** (standing rule).
 
+### Seventh follow-on (24 Dec 2026 — a 2026 Wrapped brief; the made-up testimonial taken off the website)
+- **The brief:** a Claude Doc, "2026 Wrapped brief for Muse" (https://claude.ai/artifact/9KKx1nLKg5EDeKtGpth7Mb, private to her), for her
+  assistant Muse's Instagram post. Her answers, kept here: the **first soul food night and the 15 Under 30 × Kasa dinner were both in March
+  2026** (the site's Kasa portfolio entry has no date); months, not exact dates; the real testimonial is from her client **Sam**; 2027 = "big
+  things, nothing set in stone"; **never mention The Creatiste Command in anything for the catering business's posts.**
+- **Her words: "Remove the host review it was your placeholder."** The site's one written-in testimonial ("They listened to dietary needs
+  without compromising joy on the plate. Guests are still texting about dessert." · Host, milestone celebration) was a placeholder from the
+  v1 build (b1bc5d6), shown as a client quote since launch. **`KIND_WORDS.quotes` is now `[]`: real client words only, with permission.**
+  Home `KindWords`: featured reviews, else the newest 3 approved reviews, else `KIND_WORDS.quotes`, else the section is left out (an empty
+  list used to crash it). Portfolio: the testimonial grid renders only when it has something; the review form stays.
+- **Verified:** site build clean; Playwright `scratchpad/caroline/reviews_e2e.cjs` **23/23** laptop 1280 + phone 390 (no reviews = no home
+  section and no crash, approved = newest real review on Home and all on Portfolio, featured = only the featured one, empty feed = no
+  section, the placeholder words nowhere, zero page errors). The brief's testimonial line was corrected the same turn.
+- **No version bump** (standing rule).
+
 ## Previous session (2026-12-02 — per-invoice days, invoice type-ahead, Diary colour code + iPhone colours, search ×)
 - **Her words:** "My cook days shop days etc always change. I like how my existing invoices features are set up please keep all
   those features. I don't mind if the layout changes… Also I want the start typing auto populate recommendations… The only changes
